@@ -69,7 +69,7 @@ svg{flex:none}
 .flash.show{opacity:1;transform:translate(-50%,-50%) scale(1)}
 .busy{position:absolute;left:50%;bottom:18px;z-index:6;display:flex;align-items:center;gap:10px;padding:10px 18px 10px 12px;border-radius:999px;background:rgba(0,0,0,.62);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);color:#fff;font:700 14px Inter,sans-serif;white-space:nowrap;pointer-events:none;opacity:0;transform:translate(-50%,8px);visibility:hidden}
 .busy.on{visibility:visible;animation:busyIn .25s .18s both}
-.busy.on.now{animation-delay:0s}
+.busy.on.now{animation:none;opacity:1;transform:translate(-50%,0)}
 .busy i,.dspin{flex:none;width:20px;height:20px;border-radius:50%;border:3px solid rgba(255,255,255,.25);border-top-color:var(--acc);animation:spin .8s linear infinite;will-change:transform}
 .dspin{display:inline-block;vertical-align:-4px;margin-right:8px;width:16px;height:16px;border-width:2.5px}
 @keyframes busyIn{from{opacity:0;transform:translate(-50%,8px)}to{opacity:1;transform:translate(-50%,0)}}
@@ -1075,7 +1075,9 @@ try{const s=parseFloat(localStorage.getItem('nvz-split'));if(s>=0&&s<=1)split=s}
 let toastT=0,flashT=0;
 function toast(m){const t=$('toast');t.textContent=m;t.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('show'),2200)}
 function flash(m){const f=$('flash');f.textContent=m;f.classList.add('show');clearTimeout(flashT);flashT=setTimeout(()=>f.classList.remove('show'),650)}
-const busy=(v,m)=>{const b=$('busy');if(!v&&busyLong())return;if(v){$('busyt').textContent=m||'Application de l\'effet…';if(!b.classList.contains('on'))busyFresh=true;b.classList.toggle('now',!!m)}b.classList.toggle('on',!!v)};
+/* durée du dernier rendu par effet : un effet lent affiche l'indicateur tout de suite, un effet rapide ne clignote pas */
+const COST=new Map(),costK=()=>st.e+'/'+(st.e2||0)+(fast?'f':''),slowFx=()=>{const c=COST.get(costK());return c==null||c>120};
+const busy=(v,m)=>{const b=$('busy');if(!v&&busyLong())return;if(v){$('busyt').textContent=m||'Application de l\'effet…';if(!b.classList.contains('on'))busyFresh=true;b.classList.toggle('now',!!m||slowFx())}b.classList.toggle('on',!!v)};
 let noteT=0;
 /* consigne sur la photo : ne bloque jamais le doigt, s'efface seule (ou dès qu'on touche la photo) ; seule « Photo d'exemple » reste et se touche */
 function note(m){const n=$('note'),tap=!!m&&isSample&&/^Photo d'exemple/.test(m);clearTimeout(noteT);n.hidden=!m;n.textContent=m||'';n.classList.toggle('tap',tap);n.classList.remove('gone');if(m&&!tap)noteT=setTimeout(()=>n.classList.add('gone'),3500)}
@@ -1424,7 +1426,8 @@ function draw(){queued=false;if(!src)return;if(!painting)ensureMasks();const m=m
  if(split>0.001){const bk=[srcId,s0.width,JSON.stringify(st.geo),st.fmt,st.frame,st.cap,fontVer].join('|');if(befCache.k!==bk){befCache={k:bk,c:compose(geomC(s0,st.geo,true))}}
   const B=befCache.c;if(B.width===A.width&&B.height===A.height){vctx.save();vctx.beginPath();vctx.rect(0,0,A.width*split,A.height);vctx.clip();vctx.drawImage(B,0,0);vctx.restore()}}
  placeSplit();busy(false);if(!useFast&&!hit)ambLater()}
-const req=()=>{if(!queued){queued=true;requestAnimationFrame(t=>{if(busyFresh){busyFresh=false;requestAnimationFrame(draw)}else draw(t)})}};
+const drawT=()=>{const k=costK(),t=performance.now();draw();const d=performance.now()-t,o=COST.get(k);if(o==null||d>o*.5)COST.set(k,d)};
+const req=()=>{if(!queued){queued=true;requestAnimationFrame(()=>{if(busyFresh){busyFresh=false;requestAnimationFrame(drawT)}else drawT()})}};
 function live(){fast=true;req();clearTimeout(fastT);fastT=setTimeout(()=>{fast=false;req()},200)}
 /* Loupe : montre en grand ce qu'il y a sous le doigt pendant qu'on peint */
 function loupe(){const el=$('loupe');if(!(painting&&cursor)){if(!el.hidden)el.hidden=true;return}
