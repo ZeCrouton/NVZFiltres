@@ -1,5 +1,5 @@
 /* NVZ Filtres – service worker : appli installable, hors ligne, et réception de photos via « Partager ». */
-const CACHE = 'nvz-app-v1';
+const CACHE = 'nvz-app-v2';
 const BASE = new URL('./', self.location).href;
 const CORE = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 

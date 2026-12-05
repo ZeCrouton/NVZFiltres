@@ -69,6 +69,7 @@ svg{flex:none}
 .flash.show{opacity:1;transform:translate(-50%,-50%) scale(1)}
 .busy{position:absolute;left:50%;bottom:18px;z-index:6;display:flex;align-items:center;gap:10px;padding:10px 18px 10px 12px;border-radius:999px;background:rgba(0,0,0,.62);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);color:#fff;font:700 14px Inter,sans-serif;white-space:nowrap;pointer-events:none;opacity:0;transform:translate(-50%,8px);visibility:hidden}
 .busy.on{visibility:visible;animation:busyIn .25s .18s both}
+.busy.on.now{animation-delay:0s}
 .busy i,.dspin{flex:none;width:20px;height:20px;border-radius:50%;border:3px solid rgba(255,255,255,.25);border-top-color:var(--acc);animation:spin .8s linear infinite;will-change:transform}
 .dspin{display:inline-block;vertical-align:-4px;margin-right:8px;width:16px;height:16px;border-width:2.5px}
 @keyframes busyIn{from{opacity:0;transform:translate(-50%,8px)}to{opacity:1;transform:translate(-50%,0)}}
@@ -1074,7 +1075,7 @@ try{const s=parseFloat(localStorage.getItem('nvz-split'));if(s>=0&&s<=1)split=s}
 let toastT=0,flashT=0;
 function toast(m){const t=$('toast');t.textContent=m;t.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('show'),2200)}
 function flash(m){const f=$('flash');f.textContent=m;f.classList.add('show');clearTimeout(flashT);flashT=setTimeout(()=>f.classList.remove('show'),650)}
-const busy=(v,m)=>{const b=$('busy');if(!v&&busyLong())return;if(v){$('busyt').textContent=m||'Application de l\'effet…';if(!b.classList.contains('on'))busyFresh=true}b.classList.toggle('on',!!v)};
+const busy=(v,m)=>{const b=$('busy');if(!v&&busyLong())return;if(v){$('busyt').textContent=m||'Application de l\'effet…';if(!b.classList.contains('on'))busyFresh=true;b.classList.toggle('now',!!m)}b.classList.toggle('on',!!v)};
 let noteT=0;
 /* consigne sur la photo : ne bloque jamais le doigt, s'efface seule (ou dès qu'on touche la photo) ; seule « Photo d'exemple » reste et se touche */
 function note(m){const n=$('note'),tap=!!m&&isSample&&/^Photo d'exemple/.test(m);clearTimeout(noteT);n.hidden=!m;n.textContent=m||'';n.classList.toggle('tap',tap);n.classList.remove('gone');if(m&&!tap)noteT=setTimeout(()=>n.classList.add('gone'),3500)}
@@ -1122,6 +1123,8 @@ function aiLoad(M,onp){if(M.p)return M.p;M.s='loading';aiUI();segUI();
   M.sess=await window.ort.InferenceSession.create(new Uint8Array(await model.arrayBuffer()),{executionProviders:['wasm'],graphOptimizationLevel:'all'});
   M.s='ready';aiSetPref(M.pref,'1');aiUI();segUI();return true})().catch(err=>{M.p=null;M.s=onp?'fail':'idle';M.err=String(err&&err.message||err);aiUI();segUI();return false});
  return M.p}
+/* démarre un moteur déjà téléchargé en affichant un message (sinon l'écran semble figé) */
+async function aiPrep(M,m){if(M.s==='ready')return true;busyHold++;busy(true,m||'Démarrage du moteur…');try{await paint();return await aiLoad(M)}finally{busyHold--;busy(false)}}
 /* fenêtre de proposition */
 function aiAsk(M){return new Promise(res=>{const mo=Math.round(M.mb+(ORT.ok?0:10));
  openDlg(M.title,M.txt+'\n\nIl se télécharge une seule fois (environ '+mo+' Mo, gratuit, sans compte). Ensuite il marche hors connexion et tes photos ne quittent jamais ton appareil.');
@@ -1144,8 +1147,8 @@ MODELS.depth={url:'https://huggingface.co/onnx-community/depth-anything-v2-small
 const DEP={id:-1,a:null,p:null,pid:-1,busy:false,asked:-1};let depVer=0;
 const depReady=()=>!!(DEP.a&&DEP.id===srcId);
 async function depEnsure(ask=true){if(depReady())return true;const M=MODELS.depth;
- if(M.s!=='ready'){let ok=await aiLoad(M);if(!ok){if(!ask||dlg.open)return false;ok=await aiAsk(M);if(!ok)return false}}
- if(DEP.p&&DEP.pid===srcId)return DEP.p;const id=srcId,im=src;DEP.pid=id;DEP.busy=true;busy(true,'Analyse de la profondeur…');fxTip();
+ if(M.s!=='ready'){let ok=await aiPrep(M,'Démarrage de l\'analyse de profondeur…');if(!ok){if(!ask||dlg.open)return false;ok=await aiAsk(M);if(!ok)return false}}
+ if(DEP.p&&DEP.pid===srcId)return DEP.p;const id=srcId,im=src;DEP.pid=id;DEP.busy=true;busy(true,'Analyse de la profondeur de la photo…');fxTip();
  DEP.p=(async()=>{await paint();const a=await depRun(im);if(id!==srcId)return false;DEP.a=a;DEP.id=id;depVer++;DAC.clear();return true})()
   .catch(err=>{M.err=String(err&&err.message||err);toast('Profondeur impossible sur cet appareil');return false})
   .finally(()=>{DEP.busy=false;DEP.p=null;busy(false);fxTip();req();fxThumbsLater()});
@@ -1160,7 +1163,7 @@ async function depRun(im){const S=518,c=mk(S,S),x=c.getContext('2d',{willReadFre
  const a=mk(im.width,im.height),ax=a.getContext('2d');ax.imageSmoothingQuality='high';ax.drawImage(mc,0,0,im.width,im.height);return a}
 AI.q=Promise.resolve();
 function aiHeal(op,silent){if(AI.s==='later'||AI.s==='fail')return;
- AI.q=AI.q.then(async()=>{if(AI.s!=='ready'){const ok=await aiLoad(AI);if(!ok){if(!silent&&AI.s!=='later'&&aiPref()!=='1'&&!dlg.open){if(await aiAsk(AI))aiUpgrade()}return}}
+ AI.q=AI.q.then(async()=>{if(AI.s!=='ready'){const ok=await aiPrep(AI,'Démarrage du correcteur intelligent…');if(!ok){if(!silent&&AI.s!=='later'&&aiPref()!=='1'&&!dlg.open){if(await aiAsk(AI))aiUpgrade()}return}}
   if(HEALC.has(hkey(op))||!st.heals.includes(op))return;busyHold++;busy(true,'Correction en cours…');
   try{await paint();const e=await aiRun(op);if(e){HEALC.set(hkey(op),e);healVer++;req();sync()}}catch(err){AI.err=String(err&&err.message||err);toast('Correcteur intelligent indisponible : correcteur classique utilisé')}
   busyHold--;busy(false)})}
@@ -2033,8 +2036,8 @@ function segUI(){const el=$('segst');if(!el)return;const M=MODELS.seg,s=M.s,on=b
  $('bgGo').disabled=!!SEG.busy}
 /* prépare le masque du sujet de la photo ouverte (télécharge le moteur au besoin, après accord) */
 async function segEnsure(ask=true){if(segReady())return true;const M=MODELS.seg;
- if(M.s!=='ready'){let ok=await aiLoad(M);if(!ok){if(!ask||dlg.open)return false;ok=await aiAsk(M);if(!ok)return false}}
- if(SEG.p&&SEG.pid===srcId)return SEG.p;const id=srcId,im=src;SEG.pid=id;SEG.busy=true;segUI();busy(true,'Détourage du sujet…');
+ if(M.s!=='ready'){let ok=await aiPrep(M,'Démarrage de la détection du sujet…');if(!ok){if(!ask||dlg.open)return false;ok=await aiAsk(M);if(!ok)return false}}
+ if(SEG.p&&SEG.pid===srcId)return SEG.p;const id=srcId,im=src;SEG.pid=id;SEG.busy=true;segUI();busy(true,'Détection du sujet… le contour va s\'ajuster');
  SEG.p=(async()=>{await paint();const a=await segRun(im);if(id!==srcId)return false;SEG.a=a;SEG.inv=null;SEG.id=id;fgVer++;fgc.clear();mKey='';return true})()
   .catch(err=>{M.err=String(err&&err.message||err);toast('Détourage impossible sur cet appareil');return false})
   .finally(()=>{SEG.busy=false;SEG.p=null;busy(false);segUI();req();if(typeof fxTip==='function')fxTip();fxThumbsLater()});
@@ -2231,7 +2234,7 @@ $('pastein').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!
 $('pbm').addEventListener('click',e=>{const b=e.target.closest('.chip'),k=selK();if(b&&k&&k.k==='p')set(()=>{k.bm=+b.dataset.i})});
 [['pop','op','popo'],['pfe','fe','pfeo']].forEach(([id,f,o])=>{const el=$(id);el.addEventListener('input',()=>{const k=selK();if(!k||k.k!=='p')return;if(!before)before=snap();k[f]=+el.value;$(o).textContent=el.value;fillPct(el);req()});el.addEventListener('change',()=>commit())});
 $('pcut').onclick=async()=>{const k=selK();if(!k||k.k!=='p')return;if(k.cut){set(()=>{k.cut=0});return}const p=PIMG[k.id];
- if(!p.cut){const M=MODELS.seg;if(M.s!=='ready'){let ok=await aiLoad(M);if(!ok)ok=await aiAsk(M);if(!ok)return}busyHold++;busy(true,'Détourage de la photo…');try{await paint();p.cut=await segRun(p.img)}catch(err){busyHold--;busy(false);toast('Détourage impossible sur cet appareil');return}busyHold--;busy(false)}
+ if(!p.cut){const M=MODELS.seg;if(M.s!=='ready'){let ok=await aiPrep(M,'Démarrage de la détection du sujet…');if(!ok)ok=await aiAsk(M);if(!ok)return}busyHold++;busy(true,'Détourage de la photo…');try{await paint();p.cut=await segRun(p.img)}catch(err){busyHold--;busy(false);toast('Détourage impossible sur cet appareil');return}busyHold--;busy(false)}
  set(()=>{k.cut=1});toast('Photo détourée')};
 /* ---------- Dessin ---------- */
 const DCOL=['#ffffff','#111111','#ff4d4d','#ff9a3c','#ffd23f','#4cd97b','#2ec4ff','#4d7cff','#9b6bff','#ff5fb4'];
