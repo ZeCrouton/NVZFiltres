@@ -67,8 +67,11 @@ svg{flex:none}
 .note{left:50%;bottom:10px;transform:translateX(-50%);max-width:calc(100% - 24px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;pointer-events:none;transition:opacity .45s}.note.tap{pointer-events:auto}.note.gone{opacity:0}
 .flash{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) scale(.94);padding:12px 22px;border-radius:18px;background:rgba(0,0,0,.55);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);font:800 28px Syne,sans-serif;opacity:0;pointer-events:none;transition:opacity .18s,transform .18s;white-space:nowrap}
 .flash.show{opacity:1;transform:translate(-50%,-50%) scale(1)}
-.busy{position:absolute;right:10px;top:10px;width:22px;height:22px;border-radius:50%;border:3px solid rgba(255,255,255,.2);border-top-color:var(--acc);animation:spin .8s linear infinite;opacity:0;transition:opacity .2s;pointer-events:none}
-.busy.on{opacity:1}
+.busy{position:absolute;left:50%;bottom:18px;z-index:6;display:flex;align-items:center;gap:10px;padding:10px 18px 10px 12px;border-radius:999px;background:rgba(0,0,0,.62);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);color:#fff;font:700 14px Inter,sans-serif;white-space:nowrap;pointer-events:none;opacity:0;transform:translate(-50%,8px);visibility:hidden}
+.busy.on{visibility:visible;animation:busyIn .25s .18s both}
+.busy i,.dspin{flex:none;width:20px;height:20px;border-radius:50%;border:3px solid rgba(255,255,255,.25);border-top-color:var(--acc);animation:spin .8s linear infinite;will-change:transform}
+.dspin{display:inline-block;vertical-align:-4px;margin-right:8px;width:16px;height:16px;border-width:2.5px}
+@keyframes busyIn{from{opacity:0;transform:translate(-50%,8px)}to{opacity:1;transform:translate(-50%,0)}}
 @keyframes spin{to{transform:rotate(360deg)}}
 /* panneau */
 .side{display:flex;flex-direction:column;min-height:0;border-radius:28px;background:rgba(20,16,24,.45);border:1px solid var(--edge);backdrop-filter:blur(24px) saturate(1.3);-webkit-backdrop-filter:blur(24px) saturate(1.3);overflow:hidden}
@@ -363,7 +366,7 @@ mark{background:var(--acc);color:var(--acc-ink);border-radius:4px;padding:0 2px}
       <span class="tag b" id="tagB">AVANT</span><span class="tag a" id="tagA">APRÈS</span>
       <button class="pill note" id="note" hidden></button>
       <div class="zoomui" id="zoomui" hidden><button id="zout" aria-label="Dézoomer">−</button><button id="zpct" title="Revenir à 100 %">100 %</button><button id="zin" aria-label="Zoomer">+</button></div>
-      <div class="busy" id="busy" aria-hidden="true"></div>
+      <div class="busy" id="busy" role="status" aria-live="polite"><i></i><span id="busyt">Application de l'effet…</span></div>
       <div class="flash" id="flash" aria-live="polite"></div>
     </div>
   </section>
@@ -559,6 +562,11 @@ mark{background:var(--acc);color:var(--acc-ink);border-radius:4px;padding:0 2px}
 const $=id=>document.getElementById(id);
 const mk=(w,h)=>{const c=document.createElement('canvas');c.width=Math.max(1,Math.round(w));c.height=Math.max(1,Math.round(h));return c};
 const tick=()=>new Promise(r=>setTimeout(r,0));
+/* attend que l'écran soit redessiné (indicateur visible) avant un calcul lourd */
+const paint=()=>new Promise(r=>{let d=0;const f=()=>{if(!d){d=1;setTimeout(r,0)}};requestAnimationFrame(()=>setTimeout(f,0));setTimeout(f,150)});
+let busyFresh=false,busyHold=0;
+/* un calcul long en cours (IA, enregistrement) garde l'indicateur affiché même si l'écran est redessiné */
+const busyLong=()=>{try{return busyHold>0||DEP.busy||SEG.busy}catch(err){return busyHold>0}};
 const TAU=Math.PI*2;
 const SL=[['bri','Luminosité',-100,100],['con','Contraste',-100,100],['sat','Saturation',-100,100],['temp','Température',-100,100],['tint','Teinte vert / magenta',-100,100],['fade','Fondu',0,100],['vig','Vignette',0,100],['grain','Grain',0,100],['sharp','Netteté',0,100]];
 const PR=[
@@ -1066,7 +1074,7 @@ try{const s=parseFloat(localStorage.getItem('nvz-split'));if(s>=0&&s<=1)split=s}
 let toastT=0,flashT=0;
 function toast(m){const t=$('toast');t.textContent=m;t.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('show'),2200)}
 function flash(m){const f=$('flash');f.textContent=m;f.classList.add('show');clearTimeout(flashT);flashT=setTimeout(()=>f.classList.remove('show'),650)}
-const busy=v=>$('busy').classList.toggle('on',v);
+const busy=(v,m)=>{const b=$('busy');if(!v&&busyLong())return;if(v){$('busyt').textContent=m||'Application de l\'effet…';if(!b.classList.contains('on'))busyFresh=true}b.classList.toggle('on',!!v)};
 let noteT=0;
 /* consigne sur la photo : ne bloque jamais le doigt, s'efface seule (ou dès qu'on touche la photo) ; seule « Photo d'exemple » reste et se touche */
 function note(m){const n=$('note'),tap=!!m&&isSample&&/^Photo d'exemple/.test(m);clearTimeout(noteT);n.hidden=!m;n.textContent=m||'';n.classList.toggle('tap',tap);n.classList.remove('gone');if(m&&!tap)noteT=setTimeout(()=>n.classList.add('gone'),3500)}
@@ -1110,6 +1118,7 @@ function aiLoad(M,onp){if(M.p)return M.p;M.s='loading';aiUI();segUI();
  M.p=(async()=>{const rt=ORT.ok?0:10,tot=rt+M.mb;
   await ortLoad(onp?v=>onp(v*rt/tot):null);
   const model=await aiGet(M.url,onp?(g,t)=>onp((rt+(t?g/t*M.mb:Math.min(M.mb,g/1048576)))/tot):null);
+  if(onp){onp(-1);await paint()}
   M.sess=await window.ort.InferenceSession.create(new Uint8Array(await model.arrayBuffer()),{executionProviders:['wasm'],graphOptimizationLevel:'all'});
   M.s='ready';aiSetPref(M.pref,'1');aiUI();segUI();return true})().catch(err=>{M.p=null;M.s=onp?'fail':'idle';M.err=String(err&&err.message||err);aiUI();segUI();return false});
  return M.p}
@@ -1118,8 +1127,8 @@ function aiAsk(M){return new Promise(res=>{const mo=Math.round(M.mb+(ORT.ok?0:10
  openDlg(M.title,M.txt+'\n\nIl se télécharge une seule fois (environ '+mo+' Mo, gratuit, sans compte). Ensuite il marche hors connexion et tes photos ne quittent jamais ton appareil.');
  $('msg').style.whiteSpace='pre-line';
  btns([{label:'Télécharger',primary:true,fn:async()=>{btns([]);progress(0,'Téléchargement du moteur…');
-   const ok=await aiLoad(M,v=>progress(v,'Téléchargement du moteur… '+Math.round(v*100)+' %'));
-   if(ok){progress(1,'Prêt ! '+M.title+' installé.');btns([{label:'Continuer',primary:true,fn:()=>dlg.close()}]);res(true)}
+   const ok=await aiLoad(M,v=>{if(v<0){progress(1);$('msg').innerHTML='<span class="dspin"></span>Installation du moteur… quelques secondes, ne ferme pas l\'app.'}else progress(v,'Téléchargement du moteur… '+Math.round(v*100)+' %')});
+   if(ok){progress(1);$('msg').innerHTML='<span class="dspin"></span>Prêt ! '+M.title+' installé. Application sur ta photo…';await new Promise(r=>setTimeout(r,900));if(dlg.open)dlg.close();res(true)}
    else{$('prog').hidden=true;$('msg').textContent='Le téléchargement n\'a pas abouti (connexion ?). Tu pourras réessayer plus tard.';btns([closeBtn]);res(false)}}},
   {label:'Plus tard',fn:()=>{if(M===AI)AI.s='later';aiUI();segUI();dlg.close();res(false)}}])})}
 function aiUI(){const el=$('aist');if(!el)return;const show=tab==='retouche'&&rtool==='heal';el.hidden=!show;if(!show)return;
@@ -1136,8 +1145,8 @@ const DEP={id:-1,a:null,p:null,pid:-1,busy:false,asked:-1};let depVer=0;
 const depReady=()=>!!(DEP.a&&DEP.id===srcId);
 async function depEnsure(ask=true){if(depReady())return true;const M=MODELS.depth;
  if(M.s!=='ready'){let ok=await aiLoad(M);if(!ok){if(!ask||dlg.open)return false;ok=await aiAsk(M);if(!ok)return false}}
- if(DEP.p&&DEP.pid===srcId)return DEP.p;const id=srcId,im=src;DEP.pid=id;DEP.busy=true;busy(true);fxTip();
- DEP.p=(async()=>{await tick();const a=await depRun(im);if(id!==srcId)return false;DEP.a=a;DEP.id=id;depVer++;DAC.clear();return true})()
+ if(DEP.p&&DEP.pid===srcId)return DEP.p;const id=srcId,im=src;DEP.pid=id;DEP.busy=true;busy(true,'Analyse de la profondeur…');fxTip();
+ DEP.p=(async()=>{await paint();const a=await depRun(im);if(id!==srcId)return false;DEP.a=a;DEP.id=id;depVer++;DAC.clear();return true})()
   .catch(err=>{M.err=String(err&&err.message||err);toast('Profondeur impossible sur cet appareil');return false})
   .finally(()=>{DEP.busy=false;DEP.p=null;busy(false);fxTip();req();fxThumbsLater()});
  return DEP.p}
@@ -1152,9 +1161,9 @@ async function depRun(im){const S=518,c=mk(S,S),x=c.getContext('2d',{willReadFre
 AI.q=Promise.resolve();
 function aiHeal(op,silent){if(AI.s==='later'||AI.s==='fail')return;
  AI.q=AI.q.then(async()=>{if(AI.s!=='ready'){const ok=await aiLoad(AI);if(!ok){if(!silent&&AI.s!=='later'&&aiPref()!=='1'&&!dlg.open){if(await aiAsk(AI))aiUpgrade()}return}}
-  if(HEALC.has(hkey(op))||!st.heals.includes(op))return;busy(true);
-  try{const e=await aiRun(op);if(e){HEALC.set(hkey(op),e);healVer++;req();sync()}}catch(err){AI.err=String(err&&err.message||err);toast('Correcteur intelligent indisponible : correcteur classique utilisé')}
-  busy(false)})}
+  if(HEALC.has(hkey(op))||!st.heals.includes(op))return;busyHold++;busy(true,'Correction en cours…');
+  try{await paint();const e=await aiRun(op);if(e){HEALC.set(hkey(op),e);healVer++;req();sync()}}catch(err){AI.err=String(err&&err.message||err);toast('Correcteur intelligent indisponible : correcteur classique utilisé')}
+  busyHold--;busy(false)})}
 async function aiRun(op){const OW=orig.naturalWidth||orig.width,OH=orig.naturalHeight||orig.height,pts=(op.pts||[[op.x,op.y]]).map(p=>[p[0]*OW,p[1]*OH]);
  const R=Math.max(2,op.r*OW),Rm=R*1.12+Math.max(2,OW/700);let bx0=1e9,by0=1e9,bx1=-1e9,by1=-1e9;
  for(const [x,y] of pts){bx0=Math.min(bx0,x-Rm);by0=Math.min(by0,y-Rm);bx1=Math.max(bx1,x+Rm);by1=Math.max(by1,y+Rm)}
@@ -1412,7 +1421,7 @@ function draw(){queued=false;if(!src)return;if(!painting)ensureMasks();const m=m
  if(split>0.001){const bk=[srcId,s0.width,JSON.stringify(st.geo),st.fmt,st.frame,st.cap,fontVer].join('|');if(befCache.k!==bk){befCache={k:bk,c:compose(geomC(s0,st.geo,true))}}
   const B=befCache.c;if(B.width===A.width&&B.height===A.height){vctx.save();vctx.beginPath();vctx.rect(0,0,A.width*split,A.height);vctx.clip();vctx.drawImage(B,0,0);vctx.restore()}}
  placeSplit();busy(false);if(!useFast&&!hit)ambLater()}
-const req=()=>{if(!queued){queued=true;requestAnimationFrame(draw)}};
+const req=()=>{if(!queued){queued=true;requestAnimationFrame(t=>{if(busyFresh){busyFresh=false;requestAnimationFrame(draw)}else draw(t)})}};
 function live(){fast=true;req();clearTimeout(fastT);fastT=setTimeout(()=>{fast=false;req()},200)}
 /* Loupe : montre en grand ce qu'il y a sous le doigt pendant qu'on peint */
 function loupe(){const el=$('loupe');if(!(painting&&cursor)){if(!el.hidden)el.hidden=true;return}
@@ -1836,7 +1845,7 @@ function showResult(title,blob,fn,kind){openDlg(title,'');mediaUrl=URL.createObj
    if(ok)dlg.close();else if(!NA)$('msg').textContent=(kind==='img'||kind==='gif')?'Enregistrement impossible ici : appui long (ou clic droit) sur l\'image puis « Enregistrer l\'image ».':'Enregistrement impossible dans cette vue : ouvre l\'app dans un navigateur.'}}];
  if(NA)list.push({label:'Partager',fn:async()=>{try{await nativeSend(blob,fn,'share')}catch(err){toast('Partage impossible')}}});
  list.push(closeBtn);btns(list)}
-async function doSave(blobP){busy(true);await tick();try{const b=await (blobP||exportBlob()),fn=fileBase()+'.'+expExt();if(!await saveBlob(b,fn)){showResult('Ta photo',b,fn,'img');$('msg').textContent='Appui long (ou clic droit) sur l\'image puis « Enregistrer l\'image ».'}else if($('expd').open)$('expd').close()}catch(err){toast('Export impossible : photo trop grande pour cet appareil')}busy(false)}
+async function doSave(blobP){busyHold++;busy(true,'Préparation de la photo…');await paint();try{const b=await (blobP||exportBlob()),fn=fileBase()+'.'+expExt();if(!await saveBlob(b,fn)){showResult('Ta photo',b,fn,'img');$('msg').textContent='Appui long (ou clic droit) sur l\'image puis « Enregistrer l\'image ».'}else if($('expd').open)$('expd').close()}catch(err){toast('Export impossible : photo trop grande pour cet appareil')}busyHold--;busy(false)}
 /* Export vers galerie, messageries, mail, réseaux */
 const EXS=[['Originale',0],['Réseaux sociaux',2048],['Messagerie',1280]];let expSize=0,expBlobP=null;
 const ICO={msg:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M21 12a8 8 0 01-11.8 7L4 20l1.1-4.6A8 8 0 1121 12z"/></svg>',
@@ -2019,8 +2028,8 @@ function segUI(){const el=$('segst');if(!el)return;const M=MODELS.seg,s=M.s,on=b
 /* prépare le masque du sujet de la photo ouverte (télécharge le moteur au besoin, après accord) */
 async function segEnsure(ask=true){if(segReady())return true;const M=MODELS.seg;
  if(M.s!=='ready'){let ok=await aiLoad(M);if(!ok){if(!ask||dlg.open)return false;ok=await aiAsk(M);if(!ok)return false}}
- if(SEG.p&&SEG.pid===srcId)return SEG.p;const id=srcId,im=src;SEG.pid=id;SEG.busy=true;segUI();busy(true);
- SEG.p=(async()=>{await tick();const a=await segRun(im);if(id!==srcId)return false;SEG.a=a;SEG.inv=null;SEG.id=id;fgVer++;fgc.clear();mKey='';return true})()
+ if(SEG.p&&SEG.pid===srcId)return SEG.p;const id=srcId,im=src;SEG.pid=id;SEG.busy=true;segUI();busy(true,'Détourage du sujet…');
+ SEG.p=(async()=>{await paint();const a=await segRun(im);if(id!==srcId)return false;SEG.a=a;SEG.inv=null;SEG.id=id;fgVer++;fgc.clear();mKey='';return true})()
   .catch(err=>{M.err=String(err&&err.message||err);toast('Détourage impossible sur cet appareil');return false})
   .finally(()=>{SEG.busy=false;SEG.p=null;busy(false);segUI();req();if(typeof fxTip==='function')fxTip();fxThumbsLater()});
  return SEG.p}
@@ -2216,7 +2225,7 @@ $('pastein').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!
 $('pbm').addEventListener('click',e=>{const b=e.target.closest('.chip'),k=selK();if(b&&k&&k.k==='p')set(()=>{k.bm=+b.dataset.i})});
 [['pop','op','popo'],['pfe','fe','pfeo']].forEach(([id,f,o])=>{const el=$(id);el.addEventListener('input',()=>{const k=selK();if(!k||k.k!=='p')return;if(!before)before=snap();k[f]=+el.value;$(o).textContent=el.value;fillPct(el);req()});el.addEventListener('change',()=>commit())});
 $('pcut').onclick=async()=>{const k=selK();if(!k||k.k!=='p')return;if(k.cut){set(()=>{k.cut=0});return}const p=PIMG[k.id];
- if(!p.cut){const M=MODELS.seg;if(M.s!=='ready'){let ok=await aiLoad(M);if(!ok)ok=await aiAsk(M);if(!ok)return}busy(true);try{await tick();p.cut=await segRun(p.img)}catch(err){busy(false);toast('Détourage impossible sur cet appareil');return}busy(false)}
+ if(!p.cut){const M=MODELS.seg;if(M.s!=='ready'){let ok=await aiLoad(M);if(!ok)ok=await aiAsk(M);if(!ok)return}busyHold++;busy(true,'Détourage de la photo…');try{await paint();p.cut=await segRun(p.img)}catch(err){busyHold--;busy(false);toast('Détourage impossible sur cet appareil');return}busyHold--;busy(false)}
  set(()=>{k.cut=1});toast('Photo détourée')};
 /* ---------- Dessin ---------- */
 const DCOL=['#ffffff','#111111','#ff4d4d','#ff9a3c','#ffd23f','#4cd97b','#2ec4ff','#4d7cff','#9b6bff','#ff5fb4'];
