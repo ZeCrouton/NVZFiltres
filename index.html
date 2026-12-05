@@ -1384,7 +1384,7 @@ function stkMove(e){if(!sk){if(pan){Z.tx=pan.tx+e.clientX-pan.x;Z.ty=pan.ty+e.cl
  else{const W=view.width,H=view.height,X=p[0]*W,Y=p[1]*H;k.s=+Math.max(.03,Math.min(2,sk.s0*Math.hypot(X-sk.cx,Y-sk.cy)/sk.d0)).toFixed(4);let r=sk.r0+(Math.atan2(Y-sk.cy,X-sk.cx)-sk.a0)*180/Math.PI;r=((r+180)%360+360)%360-180;if(Math.abs(r)<3)r=0;k.r=Math.round(r)}
  stkUI();req()}
 function stkUp(){pan=null;if(!sk)return;sk=null;commit()}
-function stkAdd(n){stkImg(n);const r=crect(),ph=$('photo').getBoundingClientRect(),cx=Math.max(.15,Math.min(.85,((ph.left+ph.width/2)-r.x)/r.w)),cy=Math.max(.15,Math.min(.85,((ph.top+ph.height/2)-r.y)/r.h)),j=(st.stk.length%5)*.04;
+function stkAdd(n,at){stkImg(n);const r=crect(),ph=$('photo').getBoundingClientRect(),cl=v=>Math.max(.05,Math.min(.95,v)),cx=at?cl(at[0]):Math.max(.15,Math.min(.85,((ph.left+ph.width/2)-r.x)/r.w)),cy=at?cl(at[1]):Math.max(.15,Math.min(.85,((ph.top+ph.height/2)-r.y)/r.h)),j=at?0:(st.stk.length%5)*.04;
  set(()=>{st.stk=st.stk.concat([{n,x:+(cx+j).toFixed(4),y:+(cy+j).toFixed(4),s:.35,r:0,f:0}])});stkSel=st.stk.length-1;stkUI();if(tab!=='stickers')setTab('stickers')}
 function stkRemove(){if(!st.stk[stkSel])return;const i=stkSel;set(()=>{st.stk=st.stk.filter((_,j)=>j!==i)});stkSel=-1;stkUI();toast('Élément retiré · Annuler pour revenir')}
 const stkNote=()=>st.stk.length?'Touche un élément pour le régler · 2 doigts pour zoomer':'Ajoute un sticker, un texte ou une photo';
@@ -1556,8 +1556,10 @@ bindRange('int',()=>st.k,v=>{st.k=v},{oid:'into',reset:100});
 bindRange('ek',()=>st.ek,v=>{st.ek=v},{oid:'eko',reset:100});
 bindRange('rk',()=>st.rk,v=>{st.rk=v},{oid:'rko',reset:100});
 /* Stickers : panneau */
-$('stkstrip').innerHTML=STK.map(([n])=>`<button data-n="${n}" aria-label="Sticker ${n.replace(/-/g,' ')}"><img alt="" loading="lazy" decoding="async" src="stickers/t/${n}.webp"></button>`).join('');
+$('stkstrip').innerHTML=STK.map(([n])=>`<button draggable="true" data-n="${n}" aria-label="Sticker ${n.replace(/-/g,' ')}"><img alt="" loading="lazy" decoding="async" src="stickers/t/${n}.webp" draggable="false"></button>`).join('');
 $('stkstrip').addEventListener('click',e=>{const b=e.target.closest('button');if(b)stkAdd(b.dataset.n)});
+/* PC : glisser un sticker sur la photo le pose à cet endroit (au lieu d'ouvrir l'image comme nouvelle photo) */
+$('stkstrip').addEventListener('dragstart',e=>{const b=e.target.closest('button');if(!b||!src){e.preventDefault();return}e.dataTransfer.setData('text/x-nvz-stk',b.dataset.n);e.dataTransfer.effectAllowed='copy';const im=b.querySelector('img');if(im&&e.dataTransfer.setDragImage)e.dataTransfer.setDragImage(im,im.width/2,im.height/2)});
 [['stks',(k,v)=>{k.s=v/100;$('stkso').textContent=v}],['stkr',(k,v)=>{k.r=v;$('stkro').textContent=v+'°'}]].forEach(([id,f])=>{const el=$(id);
  el.addEventListener('input',()=>{const k=st.stk[stkSel];if(!k)return;if(!before)before=snap();f(k,+el.value);fillPct(el);req()});
  el.addEventListener('change',()=>commit())});
@@ -1813,7 +1815,11 @@ $('file').onchange=e=>{load(e.target.files[0]);e.target.value=''};
 const stage=$('stage');
 ['dragenter','dragover'].forEach(t=>stage.addEventListener(t,e=>{e.preventDefault();stage.classList.add('over')}));
 ['dragleave','drop'].forEach(t=>stage.addEventListener(t,e=>{e.preventDefault();stage.classList.remove('over')}));
-stage.addEventListener('drop',e=>load(e.dataTransfer.files[0]));
+stage.addEventListener('drop',e=>{const dt=e.dataTransfer,n=dt&&dt.getData('text/x-nvz-stk');
+ if(n){if(src)stkAdd(n,nrm(e));return}
+ const f=[...(dt&&dt.files||[])].find(f=>/^image\//.test(f.type));if(f)load(f)});
+/* les autres images de l'interface ne se glissent pas (évite qu'elles remplacent la photo) */
+document.addEventListener('dragstart',e=>{if(e.target.tagName==='IMG'&&!e.target.closest('#stkstrip'))e.preventDefault()});
 document.addEventListener('paste',e=>{if(typing(e))return;const f=[...(e.clipboardData?.files||[])].find(f=>/^image\//.test(f.type));if(f)load(f)});
 
 /* Enregistrement */
