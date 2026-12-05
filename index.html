@@ -1124,7 +1124,7 @@ function aiLoad(M,onp){if(M.p)return M.p;M.s='loading';aiUI();segUI();
   M.s='ready';aiSetPref(M.pref,'1');aiUI();segUI();return true})().catch(err=>{M.p=null;M.s=onp?'fail':'idle';M.err=String(err&&err.message||err);aiUI();segUI();return false});
  return M.p}
 /* démarre un moteur déjà téléchargé en affichant un message (sinon l'écran semble figé) */
-async function aiPrep(M,m){if(M.s==='ready')return true;busyHold++;busy(true,m||'Démarrage du moteur…');try{await paint();return await aiLoad(M)}finally{busyHold--;busy(false)}}
+async function aiPrep(M,m){if(M.s==='ready')return true;busyHold++;busy(true,m||'Démarrage du moteur…');let ok=false;try{await paint();ok=await aiLoad(M)}finally{busyHold--;if(!ok)busy(false)}return ok}
 /* fenêtre de proposition */
 function aiAsk(M){return new Promise(res=>{const mo=Math.round(M.mb+(ORT.ok?0:10));
  openDlg(M.title,M.txt+'\n\nIl se télécharge une seule fois (environ '+mo+' Mo, gratuit, sans compte). Ensuite il marche hors connexion et tes photos ne quittent jamais ton appareil.');
@@ -1151,7 +1151,7 @@ async function depEnsure(ask=true){if(depReady())return true;const M=MODELS.dept
  if(DEP.p&&DEP.pid===srcId)return DEP.p;const id=srcId,im=src;DEP.pid=id;DEP.busy=true;busy(true,'Analyse de la profondeur de la photo…');fxTip();
  DEP.p=(async()=>{await paint();const a=await depRun(im);if(id!==srcId)return false;DEP.a=a;DEP.id=id;depVer++;DAC.clear();return true})()
   .catch(err=>{M.err=String(err&&err.message||err);toast('Profondeur impossible sur cet appareil');return false})
-  .finally(()=>{DEP.busy=false;DEP.p=null;busy(false);fxTip();req();fxThumbsLater()});
+  .finally(async()=>{DEP.busy=false;DEP.p=null;fxTip();busy(true,'Application de l\'effet…');await paint();req();fxThumbsLater()});
  return DEP.p}
 async function depRun(im){const S=518,c=mk(S,S),x=c.getContext('2d',{willReadFrequently:true});x.drawImage(im,0,0,S,S);
  const dd=x.getImageData(0,0,S,S).data,N=S*S,f=new Float32Array(3*N),MU=[.485,.456,.406],SD=[.229,.224,.225];
@@ -1164,9 +1164,9 @@ async function depRun(im){const S=518,c=mk(S,S),x=c.getContext('2d',{willReadFre
 AI.q=Promise.resolve();
 function aiHeal(op,silent){if(AI.s==='later'||AI.s==='fail')return;
  AI.q=AI.q.then(async()=>{if(AI.s!=='ready'){const ok=await aiPrep(AI,'Démarrage du correcteur intelligent…');if(!ok){if(!silent&&AI.s!=='later'&&aiPref()!=='1'&&!dlg.open){if(await aiAsk(AI))aiUpgrade()}return}}
-  if(HEALC.has(hkey(op))||!st.heals.includes(op))return;busyHold++;busy(true,'Correction en cours…');
+  if(HEALC.has(hkey(op))||!st.heals.includes(op)){busy(false);return}busyHold++;busy(true,'Correction en cours…');
   try{await paint();const e=await aiRun(op);if(e){HEALC.set(hkey(op),e);healVer++;req();sync()}}catch(err){AI.err=String(err&&err.message||err);toast('Correcteur intelligent indisponible : correcteur classique utilisé')}
-  busyHold--;busy(false)})}
+  busyHold--;if(!queued)busy(false)})}
 async function aiRun(op){const OW=orig.naturalWidth||orig.width,OH=orig.naturalHeight||orig.height,pts=(op.pts||[[op.x,op.y]]).map(p=>[p[0]*OW,p[1]*OH]);
  const R=Math.max(2,op.r*OW),Rm=R*1.12+Math.max(2,OW/700);let bx0=1e9,by0=1e9,bx1=-1e9,by1=-1e9;
  for(const [x,y] of pts){bx0=Math.min(bx0,x-Rm);by0=Math.min(by0,y-Rm);bx1=Math.max(bx1,x+Rm);by1=Math.max(by1,y+Rm)}
@@ -1403,7 +1403,7 @@ function toolFrame(b,rk){const w=b.width,h=b.height,msk=maskG(w,h,false,true),fk
  const img=new ImageData(new Uint8ClampedArray(lc.P),w,h);fxMix(img,w,h,{e:st.e,e2:st.e2,ek:st.ek,mask:msk,A:lc.A,B:lc.B});
  if(tcv.width!==w||tcv.height!==h){tcv.width=w;tcv.height=h}tcv.getContext('2d').putImageData(img,0,0);tc={k:fk,c:tcv};return tcv}
 function draw(){queued=false;if(!src)return;if(!painting)ensureMasks();const m=mode(),useFast=fast&&m!=='paint'&&m!=='heal'&&m!=='stick',s0=useFast?srcFast:src,key=useFast?'f':'s';
- if(cmp){setView(compose(geomC(s0,st.geo,true)));placeSplit();return}
+ if(cmp){setView(compose(geomC(s0,st.geo,true)));placeSplit();busy(false);return}
  const b=baseOf(s0,key);
  if(m==='paint'||m==='heal'){setView(toolFrame(b,rkey(s0,key)));toolOverlay(m);loupe();placeSplit();busy(false);return}
  $('loupe').hidden=true;
@@ -2040,7 +2040,7 @@ async function segEnsure(ask=true){if(segReady())return true;const M=MODELS.seg;
  if(SEG.p&&SEG.pid===srcId)return SEG.p;const id=srcId,im=src;SEG.pid=id;SEG.busy=true;segUI();busy(true,'Détection du sujet… le contour va s\'ajuster');
  SEG.p=(async()=>{await paint();const a=await segRun(im);if(id!==srcId)return false;SEG.a=a;SEG.inv=null;SEG.id=id;fgVer++;fgc.clear();mKey='';return true})()
   .catch(err=>{M.err=String(err&&err.message||err);toast('Détourage impossible sur cet appareil');return false})
-  .finally(()=>{SEG.busy=false;SEG.p=null;busy(false);segUI();req();if(typeof fxTip==='function')fxTip();fxThumbsLater()});
+  .finally(async()=>{SEG.busy=false;SEG.p=null;segUI();busy(true,'Application de l\'effet…');await paint();req();if(typeof fxTip==='function')fxTip();fxThumbsLater()});
  return SEG.p}
 /* masque du sujet (alpha) à la taille de l'image donnée */
 async function segRun(im){const S=1024,w=im.width,h=im.height,c=mk(S,S),x=c.getContext('2d',{willReadFrequently:true});x.drawImage(im,0,0,S,S);
