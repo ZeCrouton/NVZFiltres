@@ -423,7 +423,8 @@ mark{background:var(--acc);color:var(--acc-ink);border-radius:4px;padding:0 2px}
         </div>
       </section>
       <section class="pane" data-pane="fond">
-        <div class="row" style="margin-top:0"><button class="btn acc" id="bgGo" style="flex:1 1 100%">✨ Retirer l'arrière-plan</button></div>
+        <div class="row" style="margin-top:0"><div class="seg" id="hqseg" role="group" aria-label="Qualité du détourage"><button data-hq="0" aria-pressed="true">Rapide</button><button data-hq="1" aria-pressed="false">Précis (bêta)</button></div></div>
+        <div class="row"><button class="btn acc" id="bgGo" style="flex:1 1 100%">✨ Retirer l'arrière-plan</button></div>
         <p class="aist" id="segst" hidden></p>
         <div id="bgbox" hidden>
           <h4>Nouveau fond</h4>
@@ -1194,18 +1195,18 @@ function ortLoad(onp){if(ORT.p)return ORT.p;
  return ORT.p}
 /* charge un modèle ; onp absent = seulement depuis l'appareil (sans téléchargement) */
 function aiLoad(M,onp){if(M.p)return M.p;M.s='loading';aiUI();segUI();
- M.p=(async()=>{const rt=ORT.ok?0:10,tot=rt+M.mb;
+ M.p=(async()=>{if(M.hq)await hqLoad(M,onp);else{const rt=ORT.ok?0:10,tot=rt+M.mb;
   await ortLoad(onp?v=>onp(v*rt/tot):null);
   const model=await aiGet(M.url,onp?(g,t)=>onp((rt+(t?g/t*M.mb:Math.min(M.mb,g/1048576)))/tot):null);
   if(onp){onp(-1);await paint()}
-  M.sess=await window.ort.InferenceSession.create(new Uint8Array(await model.arrayBuffer()),{executionProviders:['wasm'],graphOptimizationLevel:'all'});
+  M.sess=await window.ort.InferenceSession.create(new Uint8Array(await model.arrayBuffer()),{executionProviders:['wasm'],graphOptimizationLevel:'all'})}
   M.s='ready';aiSetPref(M.pref,'1');aiUI();segUI();return true})().catch(err=>{M.p=null;M.s=onp?'fail':'idle';M.err=String(err&&err.message||err);aiUI();segUI();return false});
  return M.p}
 /* démarre un moteur déjà téléchargé en affichant un message (sinon l'écran semble figé) */
 async function aiPrep(M,m){if(M.s==='ready')return true;busyHold++;busy(true,m||'Démarrage du moteur…');let ok=false;try{await paint();ok=await aiLoad(M)}finally{busyHold--;if(!ok)busy(false)}return ok}
 /* fenêtre de proposition */
-function aiAsk(M){return new Promise(res=>{const mo=Math.round(M.mb+(ORT.ok?0:10));
- openDlg(M.title,M.txt+'\n\nIl se télécharge une seule fois (environ '+mo+' Mo, gratuit, sans compte). Ensuite il marche hors connexion et tes photos ne quittent jamais ton appareil.');
+function aiAsk(M){return new Promise(res=>{const mo=Math.round(M.mb+(M.hq||ORT.ok?0:10));
+ openDlg(M.title,M.txt+'\n\nIl se télécharge une seule fois (environ '+mo+' Mo, gratuit, sans compte). '+(M.hq?'Tes photos ne quittent jamais ton appareil.':'Ensuite il marche hors connexion et tes photos ne quittent jamais ton appareil.'));
  $('msg').style.whiteSpace='pre-line';
  btns([{label:'Télécharger',primary:true,fn:async()=>{btns([]);progress(0,'Téléchargement du moteur…');
    const ok=await aiLoad(M,v=>{if(v<0){progress(1);$('msg').innerHTML='<span class="dspin"></span>Installation du moteur… quelques secondes, ne ferme pas l\'app.'}else progress(v,'Téléchargement du moteur… '+Math.round(v*100)+' %')});
@@ -2115,21 +2116,159 @@ document.addEventListener('keydown',e=>{if(e.key==='?'&&!/INPUT|TEXTAREA|SELECT/
 /* ---------- Détourage : sujet / arrière-plan (IS-Net + affinage des bords guidé par la photo) ---------- */
 const SEG={id:-1,a:null,p:null,pid:-1,inv:null,asked:-1};let fgVer=0,fixHas=false,fixOn=false,fixKeep=true;const fadd=mk(1,1),fdel=mk(1,1),fgc=new Map();
 const segReady=()=>!!(SEG.a&&SEG.id===srcId);
-function segUI(){const el=$('segst');if(!el)return;const M=MODELS.seg,s=M.s,on=bgOn();
+function segUI(){hqUI();const el=$('segst');if(!el)return;const M=segModel(),s=M.s,on=bgOn();
  $('bgGo').hidden=on;$('bgbox').hidden=!on;
  el.hidden=!(s==='loading'||s==='fail'||SEG.busy);el.className='aist';
  el.innerHTML=SEG.busy?'<i></i><span>Analyse de la photo…</span>':s==='loading'?'<i></i><span>Préparation du détourage intelligent…</span>':s==='fail'?'<i></i><span>Moteur de détourage non installé (connexion ?)</span>':'';
  $('bgGo').disabled=!!SEG.busy}
 /* prépare le masque du sujet de la photo ouverte (télécharge le moteur au besoin, après accord) */
-async function segEnsure(ask=true){if(segReady())return true;const M=MODELS.seg;
+async function segEnsure(ask=true){if(segReady())return true;const M=segModel();
  if(M.s!=='ready'){let ok=await aiPrep(M,'Démarrage de la détection du sujet…');if(!ok){if(!ask||dlg.open)return false;ok=await aiAsk(M);if(!ok)return false}}
  if(SEG.p&&SEG.pid===srcId)return SEG.p;const id=srcId,im=src;SEG.pid=id;SEG.busy=true;segUI();busy(true,'Détection du sujet… le contour va s\'ajuster');
  SEG.p=(async()=>{await paint();const a=await segRun(im);if(id!==srcId)return false;SEG.a=a;SEG.inv=null;SEG.id=id;fgVer++;fgc.clear();mKey='';return true})()
   .catch(err=>{M.err=String(err&&err.message||err);toast('Détourage impossible sur cet appareil');return false})
   .finally(async()=>{SEG.busy=false;SEG.p=null;segUI();busy(true,'Application de l\'effet…');await paint();req();if(typeof fxTip==='function')fxTip();fxThumbsLater()});
  return SEG.p}
+/* ---------- Détourage précis (BiRefNet Lite, licence MIT), en option sur le web : calcul dans un Worker pour ne pas figer l'écran ---------- */
+const HQ_ORT='https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/',HQ_URL='https://huggingface.co/clevr-tools/birefnet-lite-web/resolve/main/birefnet_lite_';
+MODELS.hq={hq:true,mb:101,pref:'nvz-hq',s:'idle',sess:null,p:null,title:'Détourage précis',
+ txt:'Plus fin sur les cheveux et les contours, ce moteur fonctionne lui aussi directement sur ton appareil. Il est plus lourd et plus lent que le mode rapide.'};
+const hqCan=()=>!window.NVZAndroid&&!!window.Worker;
+const hqOn=()=>hqCan()&&aiPref('nvz-hqon')==='1';
+const segModel=()=>hqOn()?MODELS.hq:MODELS.seg;
+/* téléphone : 512 sur processeur (mesuré plus rapide que son GPU) ; ordinateur : 768 sur GPU */
+async function hqPick(){
+ const mob=(navigator.userAgentData&&navigator.userAgentData.mobile)||/Android|iPhone|iPad|Mobi/.test(navigator.userAgent)||(/Mac/.test(navigator.userAgent)&&navigator.maxTouchPoints>1);
+ if(!mob&&navigator.gpu&&aiPref('nvz-hq-nogpu')!=='1')try{const a=await navigator.gpu.requestAdapter();if(a&&(a.limits.maxBufferSize||0)>=268435456)return{ep:'webgpu',size:768,mb:104}}catch(err){}
+ return{ep:'wasm',size:512,mb:101}}
+const HQ_WORKER=`let ort,sess;
+onmessage=async e=>{const m=e.data;try{
+ if(m.type==='load'){ort=await import(m.base+(m.ep==='webgpu'?'ort.webgpu.min.mjs':'ort.min.mjs'));ort.env.wasm.wasmPaths=m.base;ort.env.wasm.numThreads=1;
+  sess=await ort.InferenceSession.create(new Uint8Array(m.model),{executionProviders:[m.ep],graphOptimizationLevel:'all'});postMessage({id:m.id});return}
+ const S=m.size,out=await sess.run({[sess.inputNames[0]]:new ort.Tensor('float32',m.data,[1,3,S,S])}),o=out[sess.outputNames[0]].data;
+ if(o.length!==S*S||!Number.isFinite(o[0]))throw new Error('résultat invalide');
+ const a=new Uint8ClampedArray(S*S);for(let i=0;i<a.length;i++)a[i]=255/(1+Math.exp(-o[i]));postMessage({id:m.id,a},[a.buffer])
+}catch(err){postMessage({id:m.id,err:String(err&&err.message||err)})}};`;
+function hqWorker(){
+ const url=URL.createObjectURL(new Blob([HQ_WORKER],{type:'text/javascript'})),w=new Worker(url,{type:'module'}),wait=new Map();let n=0;
+ const fail=msg=>{for(const [,ko] of wait.values())ko(new Error(msg));wait.clear()};
+ w.onmessage=e=>{const q=wait.get(e.data.id);if(!q)return;wait.delete(e.data.id);e.data.err?q[1](new Error(e.data.err)):q[0](e.data)};
+ w.onerror=()=>fail('moteur arrêté');
+ return{call:(msg,tr)=>new Promise((ok,ko)=>{const id=++n;wait.set(id,[ok,ko]);w.postMessage(Object.assign({id},msg),tr||[])}),stop:()=>{w.terminate();URL.revokeObjectURL(url);fail('moteur arrêté')}}}
+function hqDrop(){const M=MODELS.hq;if(M.sess)M.sess.stop();M.sess=null;M.p=null;M.s='idle'}
+/* onp absent : seulement depuis l'appareil */
+async function hqStart(M,c,onp){
+ const model=await aiGet(HQ_URL+c.size+'_fp16w.onnx',onp?(g,t)=>onp(t?g/t:Math.min(.99,g/(c.mb*1e6))):null);
+ if(onp){onp(-1);await paint()}
+ const w=hqWorker();
+ try{const buf=await model.arrayBuffer();await w.call({type:'load',base:HQ_ORT,ep:c.ep,model:buf},[buf])}catch(err){w.stop();throw err}
+ M.sess=w;M.cfg=c}
+async function hqLoad(M,onp){
+ const c=await hqPick();
+ try{await hqStart(M,c,onp)}catch(err){
+  if(c.ep!=='webgpu'||String(err.message)==='absent')throw err;
+  aiSetPref('nvz-hq-nogpu','1');await hqStart(M,await hqPick(),onp)}}
+function boxBlur(a,w,h,r){
+ const t=new Float32Array(w*h),o=new Float32Array(w*h);
+ for(let y=0;y<h;y++){const row=y*w;let sum=0,n=0;
+  for(let x=0;x<=r&&x<w;x++){sum+=a[row+x];n++}
+  for(let x=0;x<w;x++){t[row+x]=sum/n;if(x+r+1<w){sum+=a[row+x+r+1];n++}if(x-r>=0){sum-=a[row+x-r];n--}}}
+ for(let x=0;x<w;x++){let sum=0,n=0;
+  for(let y=0;y<=r&&y<h;y++){sum+=t[y*w+x];n++}
+  for(let y=0;y<h;y++){o[y*w+x]=sum/n;if(y+r+1<h){sum+=t[(y+r+1)*w+x];n++}if(y-r>=0){sum-=t[(y-r)*w+x];n--}}}
+ return o;
+}
+function guidedAlpha(rgb,p,w,h,r,eps){
+ const N=w*h,mp=boxBlur(p,w,h,r),mI=rgb.map(c=>boxBlur(c,w,h,r)),tmp=new Float32Array(N);
+ const prod=(a,b,ma,mb)=>{for(let i=0;i<N;i++)tmp[i]=a[i]*b[i];const m=boxBlur(tmp,w,h,r);for(let i=0;i<N;i++)m[i]-=ma[i]*mb[i];return m};
+ const [R,G,B]=rgb,[mr,mg,mb]=mI;
+ const rr=prod(R,R,mr,mr),rg=prod(R,G,mr,mg),rb=prod(R,B,mr,mb),gg=prod(G,G,mg,mg),gb=prod(G,B,mg,mb),bb=prod(B,B,mb,mb);
+ const cr=prod(R,p,mr,mp),cg=prod(G,p,mg,mp),cb=prod(B,p,mb,mp);
+ const ar=new Float32Array(N),ag=new Float32Array(N),ab=new Float32Array(N),b0=new Float32Array(N);
+ for(let i=0;i<N;i++){
+  const a=rr[i]+eps,d=rg[i],e=rb[i],f=gg[i]+eps,g=gb[i],k=bb[i]+eps;
+  const A=f*k-g*g,B2=e*g-d*k,C=d*g-e*f,D=a*k-e*e,E=d*e-a*g,F=a*f-d*d,det=a*A+d*B2+e*C;
+  ar[i]=(A*cr[i]+B2*cg[i]+C*cb[i])/det;ag[i]=(B2*cr[i]+D*cg[i]+E*cb[i])/det;ab[i]=(C*cr[i]+E*cg[i]+F*cb[i])/det;
+  b0[i]=mp[i]-ar[i]*mr[i]-ag[i]*mg[i]-ab[i]*mb[i];
+ }
+ const Ar=boxBlur(ar,w,h,r),Ag=boxBlur(ag,w,h,r),Ab=boxBlur(ab,w,h,r),Bm=boxBlur(b0,w,h,r),out=p.slice();
+ for(let i=0;i<N;i++){
+  if(mp[i]<=.01||mp[i]>=.99)continue;
+  let q=Ar[i]*R[i]+Ag[i]*G[i]+Ab[i]*B[i]+Bm[i];
+  q=(q-.05)/.9;q=q<0?0:q>1?1:q;
+  out[i]=q;
+ }
+ return out;
+}
+function colorFields(rgb,al,w,h,r){
+ const N=w*h,wf=boxBlur(al,w,h,r),F=[],Bg=[],t=new Float32Array(N),inv=new Float32Array(N);
+ for(let i=0;i<N;i++)inv[i]=1-al[i];
+ const wb=boxBlur(inv,w,h,r);
+ for(let c=0;c<3;c++){
+  for(let i=0;i<N;i++)t[i]=rgb[c][i]*al[i];const f=boxBlur(t,w,h,r);
+  for(let i=0;i<N;i++)t[i]=rgb[c][i]*inv[i];const b=boxBlur(t,w,h,r);
+  for(let i=0;i<N;i++){f[i]/=wf[i]+1e-5;b[i]/=wb[i]+1e-5}
+  F.push(f);Bg.push(b);
+ }
+ return {F,B:Bg,w,h};
+}
+function hqSample(a,w,h,x,y){
+ x=x<0?0:x>w-1?w-1:x;y=y<0?0:y>h-1?h-1:y;
+ const x0=x|0,y0=y|0,x1=x0<w-1?x0+1:x0,y1=y0<h-1?y0+1:y0,tx=x-x0,ty=y-y0;
+ return (a[y0*w+x0]*(1-tx)+a[y0*w+x1]*tx)*(1-ty)+(a[y1*w+x0]*(1-tx)+a[y1*w+x1]*tx)*ty;
+}
+function planes(data,N){
+ const rgb=[new Float32Array(N),new Float32Array(N),new Float32Array(N)];
+ for(let i=0;i<N;i++)for(let c=0;c<3;c++)rgb[c][i]=data[i*4+c]/255;
+ return rgb;
+}
+/* cale le masque sur la photo dans la bande de bord, par tuiles pour limiter la mémoire */
+async function hqRefine(a,im){
+ const W=a.width,H=a.height,long=Math.max(W,H),sc=mk(W,H),sx=sc.getContext('2d',{willReadFrequently:true});sx.drawImage(im,0,0,W,H);
+ const ax=a.getContext('2d',{willReadFrequently:true}),orig=mk(W,H),ox=orig.getContext('2d',{willReadFrequently:true});ox.drawImage(a,0,0);
+ const k=Math.min(1,512/long),w=Math.max(1,Math.round(W*k)),h=Math.max(1,Math.round(H*k)),t=mk(w,h),tx=t.getContext('2d',{willReadFrequently:true});
+ tx.drawImage(sc,0,0,w,h);const rgb=planes(tx.getImageData(0,0,w,h).data,w*h);tx.clearRect(0,0,w,h);tx.drawImage(a,0,0,w,h);
+ const md=tx.getImageData(0,0,w,h).data,al=new Float32Array(w*h);for(let i=0;i<w*h;i++)al[i]=md[i*4+3]/255;
+ const fl=colorFields(rgb,al,w,h,Math.max(4,Math.round(Math.max(w,h)/11))),ra=Math.max(3,Math.round(long/200)),T=512,pad=2*ra+1;
+ for(let y=0;y<H;y+=T)for(let x=0;x<W;x+=T){
+  const tw=Math.min(T,W-x),th=Math.min(T,H-y),px=Math.max(0,x-pad),py=Math.max(0,y-pad),pw=Math.min(W,x+tw+pad)-px,ph=Math.min(H,y+th+pad)-py;
+  const m=ox.getImageData(px,py,pw,ph).data,p=new Float32Array(pw*ph);let edge=false;
+  for(let i=0;i<p.length;i++){const v=m[i*4+3];p[i]=v/255;if(v>5&&v<250)edge=true}
+  if(!edge)continue;
+  const g=guidedAlpha(planes(sx.getImageData(px,py,pw,ph).data,p.length),p,pw,ph,ra,1e-4),out=ax.getImageData(x,y,tw,th);
+  for(let j=0;j<th;j++)for(let i=0;i<tw;i++){
+   const q=(j+y-py)*pw+i+x-px;let v=g[q];
+   if(v!==p[q]){
+    /* sujet et fond de couleurs proches : la photo n'aide pas, on garde le masque du modèle */
+    const u=(x+i+.5)*w/W-.5,vv=(y+j+.5)*h/H-.5;let d=0;
+    for(let c=0;c<3;c++){const z=hqSample(fl.F[c],w,h,u,vv)-hqSample(fl.B[c],w,h,u,vv);d+=z*z}
+    let f=(Math.sqrt(d)-.15)/.25;f=f<0?0:f>1?1:f;v=p[q]+f*(v-p[q])}
+   out.data[(j*tw+i)*4+3]=v*255}
+  ax.putImageData(out,x,y);await new Promise(r=>setTimeout(r))}}
+async function hqRun(im){
+ const M=MODELS.hq,S=M.cfg.size,c=mk(S,S),x=c.getContext('2d',{willReadFrequently:true});x.drawImage(im,0,0,S,S);
+ const d=x.getImageData(0,0,S,S).data,N=S*S,f=new Float32Array(3*N),MU=[.485,.456,.406],SD=[.229,.224,.225];
+ for(let j=0;j<N;j++)for(let k=0;k<3;k++)f[k*N+j]=(d[j*4+k]/255-MU[k])/SD[k];
+ const r=await M.sess.call({type:'run',size:S,data:f},[f.buffer]),mc=mk(S,S),mx=mc.getContext('2d'),md=mx.createImageData(S,S);
+ for(let j=0;j<N;j++){md.data[j*4]=md.data[j*4+1]=md.data[j*4+2]=255;md.data[j*4+3]=r.a[j]}mx.putImageData(md,0,0);
+ const a=mk(im.width,im.height),ax=a.getContext('2d',{willReadFrequently:true});ax.imageSmoothingQuality='high';ax.drawImage(mc,0,0,a.width,a.height);
+ try{await hqRefine(a,im)}catch(err){console.warn('Affinage impossible, masque du modèle gardé',err)}
+ return a}
+/* choisit le moteur ; en cas d'échec du mode précis : processeur, puis mode rapide. La photo n'est jamais touchée. */
+async function segRun(im){
+ if(!hqOn())return segFast(im);
+ try{
+  try{return await hqRun(im)}catch(err){
+   if(!MODELS.hq.cfg||MODELS.hq.cfg.ep!=='webgpu')throw err;
+   aiSetPref('nvz-hq-nogpu','1');hqDrop();if(!await aiLoad(MODELS.hq))throw err;return await hqRun(im)}
+ }catch(err){
+  MODELS.hq.err=String(err&&err.message||err);hqDrop();aiSetPref('nvz-hqon','0');hqUI();
+  toast('Mode précis impossible ici : retour au mode rapide');
+  if(MODELS.seg.s!=='ready'&&!await aiLoad(MODELS.seg))throw err;
+  return segFast(im)}}
+function hqUI(){const el=$('hqseg');if(!el)return;el.parentNode.hidden=!hqCan();for(const b of el.children){b.setAttribute('aria-pressed',(b.dataset.hq==='1')===hqOn());b.disabled=!!SEG.busy}}
 /* masque du sujet (alpha) à la taille de l'image donnée */
-async function segRun(im){const S=1024,w=im.width,h=im.height,c=mk(S,S),x=c.getContext('2d',{willReadFrequently:true});x.drawImage(im,0,0,S,S);
+async function segFast(im){const S=1024,w=im.width,h=im.height,c=mk(S,S),x=c.getContext('2d',{willReadFrequently:true});x.drawImage(im,0,0,S,S);
  const d=x.getImageData(0,0,S,S).data,N=S*S,f=new Float32Array(3*N);
  for(let j=0;j<N;j++){f[j]=d[j*4]/255-.5;f[N+j]=d[j*4+1]/255-.5;f[2*N+j]=d[j*4+2]/255-.5}
  const M=MODELS.seg,ort=window.ort,feeds={};feeds[M.sess.inputNames[0]]=new ort.Tensor('float32',f,[1,3,S,S]);
@@ -2223,6 +2362,11 @@ function bgUI(){const b=st.bg||{k:0};document.querySelectorAll('#bgchips .chip')
  document.querySelectorAll('#bgsw button').forEach(e=>e.setAttribute('aria-pressed',e.dataset.c===b.c));
  $('bgb').value=b.b??50;$('bgbo').textContent=b.b??50;fillPct($('bgb'));$('bge').value=b.e??0;$('bgeo').textContent=b.e??0;fillPct($('bge'));
  $('fixbox').hidden=!fixOn;$('fixgo').hidden=fixOn;$('fKeep').setAttribute('aria-pressed',fixKeep);$('fDel').setAttribute('aria-pressed',!fixKeep);$('fixReset').disabled=!fixHas;segUI()}
+$('hqseg').addEventListener('click',async e=>{const b=e.target.closest('button');if(!b||SEG.busy||(b.dataset.hq==='1')===hqOn())return;
+ const before=aiPref('nvz-hqon'),had=segReady(),oldId=SEG.id;aiSetPref('nvz-hqon',b.dataset.hq);if(b.dataset.hq==='0')hqDrop();segUI();
+ if(!had){SEG.id=-1;return}
+ /* un détourage existe déjà : on le refait avec l'autre moteur, et on garde l'ancien si ça échoue */
+ SEG.id=-1;const ok=await segEnsure(true);if(!ok){aiSetPref('nvz-hqon',before||'0');SEG.id=oldId;fgVer++;fgc.clear()}segUI();req()});
 $('bgGo').onclick=async()=>{const ok=await segEnsure(true);if(!ok)return;set(()=>{st.bg=Object.assign({},st.bg,{k:st.bg&&st.bg.k>0?st.bg.k:1})});note('');toast('Arrière-plan retiré : choisis le nouveau fond');bgUI()};
 $('bghue').innerHTML=BGHUE.map(([n],i)=>`<button class="chip" role="radio" data-h="${i}" aria-pressed="false">${n}</button>`).join('');
 $('bghue').addEventListener('click',e=>{const b=e.target.closest('.chip');if(b)set(()=>{st.bg=Object.assign({},st.bg,{hu:+b.dataset.h,k:9})})});
@@ -2320,7 +2464,7 @@ $('pastein').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!
 $('pbm').addEventListener('click',e=>{const b=e.target.closest('.chip'),k=selK();if(b&&k&&k.k==='p')set(()=>{k.bm=+b.dataset.i})});
 [['pop','op','popo'],['pfe','fe','pfeo']].forEach(([id,f,o])=>{const el=$(id);el.addEventListener('input',()=>{const k=selK();if(!k||k.k!=='p')return;if(!before)before=snap();k[f]=+el.value;$(o).textContent=el.value;fillPct(el);req()});el.addEventListener('change',()=>commit())});
 $('pcut').onclick=async()=>{const k=selK();if(!k||k.k!=='p')return;if(k.cut){set(()=>{k.cut=0});return}const p=PIMG[k.id];
- if(!p.cut){const M=MODELS.seg;if(M.s!=='ready'){let ok=await aiPrep(M,'Démarrage de la détection du sujet…');if(!ok)ok=await aiAsk(M);if(!ok)return}busyHold++;busy(true,'Détourage de la photo…');try{await paint();p.cut=await segRun(p.img)}catch(err){busyHold--;busy(false);toast('Détourage impossible sur cet appareil');return}busyHold--;busy(false)}
+ if(!p.cut){const M=segModel();if(M.s!=='ready'){let ok=await aiPrep(M,'Démarrage de la détection du sujet…');if(!ok)ok=await aiAsk(M);if(!ok)return}busyHold++;busy(true,'Détourage de la photo…');try{await paint();p.cut=await segRun(p.img)}catch(err){busyHold--;busy(false);toast('Détourage impossible sur cet appareil');return}busyHold--;busy(false)}
  set(()=>{k.cut=1});toast('Photo détourée')};
 /* ---------- Dessin ---------- */
 const DCOL=['#ffffff','#111111','#ff4d4d','#ff9a3c','#ffd23f','#4cd97b','#2ec4ff','#4d7cff','#9b6bff','#ff5fb4'];
