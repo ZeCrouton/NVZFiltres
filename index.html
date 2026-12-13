@@ -392,6 +392,7 @@ mark{background:var(--acc);color:var(--acc-ink);border-radius:4px;padding:0 2px}
       </section>
       <section class="pane" data-pane="retouche">
         <div class="row" style="margin-top:0"><div class="seg"><button id="tHeal" aria-pressed="true">Correcteur</button><button id="tSmooth" aria-pressed="false">Lisser</button><button id="tBlur" aria-pressed="false">Flouter</button><button id="tErase" aria-pressed="false">Gomme</button></div></div>
+        <div class="row" id="hmode"><div class="seg" role="group" aria-label="Façon de choisir la zone"><button id="hBrush" aria-pressed="true">Pinceau</button><button id="hLasso" aria-pressed="false">Contour libre</button></div></div>
         <div class="row" id="rmode" hidden><div class="seg"><button id="rBrush" aria-pressed="true">Pinceau</button><button id="rMagic" aria-pressed="false">Sélection magique</button></div></div>
         <div class="row" id="rseg" hidden><button class="btn" id="rsSub">✨ Le sujet</button><button class="btn" id="rsBg">✨ L'arrière-plan</button></div>
         <div class="ctl" id="rsizec"><label for="rsize">Taille</label><input type="range" id="rsize" min="1" max="20" value="5"><output id="rsizeo">5</output></div>
@@ -399,6 +400,7 @@ mark{background:var(--acc);color:var(--acc-ink);border-radius:4px;padding:0 2px}
         <div class="ctl" id="rtolc" hidden><label for="rtol">Tolérance</label><input type="range" id="rtol" min="5" max="80" value="30"><output id="rtolo">30</output></div>
         <div class="row" id="redge" hidden><div class="seg"><button id="eSoft" aria-pressed="true">Bord doux</button><button id="eHard" aria-pressed="false">Bord net</button></div></div>
         <div class="row"><button class="btn" id="healUndo">Annuler la dernière</button><button class="btn" id="healClear">Tout effacer</button></div>
+        <div class="row"><button class="btn" id="healAlt" style="flex:1 1 100%" disabled>Essayer l'autre méthode</button></div>
         <p class="aist" id="aist" hidden></p>
         <p class="hint" id="rhint">Passe le doigt sur le défaut (bouton, poussière, fil, objet) puis relâche : il disparaît. Zoome pour plus de précision.</p>
       </section>
@@ -1140,7 +1142,7 @@ const GEO0=()=>({a:0,r:0,f:0,c:{x:0,y:0,w:1,h:1},ratio:0});
 const fresh2=()=>Object.assign(fresh(),{geo:GEO0(),heals:[],bl:50,drw:[],bg:{k:0,c:'#ffffff',b:50,e:0,id:0}});
 st=fresh2();
 let zmode='all',healVer=0;const HEALC=new Map();
-let srcFast=null,fast=false,fastT=0,tab='filtres',adjK='bri',paintOn=false,rtool='heal',rsel='brush',rhard=0,split=.5,isSample=true;
+let srcFast=null,fast=false,fastT=0,tab='filtres',adjK='bri',paintOn=false,rtool='heal',rsel='brush',rhard=0,hmode='brush',split=.5,isSample=true;
 const cp=c=>{const o=mk(c.width,c.height);o.getContext('2d').drawImage(c,0,0);return o};
 const isMobile=()=>matchMedia('(max-width:860px)').matches;
 const fillPct=el=>{const mn=+el.min,mx=+el.max;el.style.setProperty('--f',((+el.value-mn)/(mx-mn)*100)+'%')};
@@ -1213,13 +1215,13 @@ function aiAsk(M){return new Promise(res=>{const mo=Math.round(M.mb+(M.hq||ORT.o
    if(ok){progress(1);$('msg').innerHTML='<span class="dspin"></span>Prêt ! '+M.title+' installé. Application sur ta photo…';await new Promise(r=>setTimeout(r,900));if(dlg.open)dlg.close();res(true)}
    else{$('prog').hidden=true;$('msg').textContent='Le téléchargement n\'a pas abouti (connexion ?). Tu pourras réessayer plus tard.';btns([closeBtn]);res(false)}}},
   {label:'Plus tard',fn:()=>{if(M===AI)AI.s='later';aiUI();segUI();dlg.close();res(false)}}])})}
-function aiUI(){const el=$('aist');if(!el)return;const show=tab==='retouche'&&rtool==='heal';el.hidden=!show;if(!show)return;
+function aiUI(){healAltUI();const el=$('aist');if(!el)return;const show=tab==='retouche'&&rtool==='heal';el.hidden=!show;if(!show)return;
  const s=AI.s;el.className='aist'+(s==='ready'?' ok':'');
  el.innerHTML=s==='ready'?'<i></i><span>Correcteur intelligent actif</span>':s==='loading'?'<i></i><span>Préparation du correcteur intelligent…</span>':
   '<i></i><span>'+(s==='fail'?'Correcteur intelligent non installé (connexion ?)':'Correcteur classique')+'</span><button class="btn" id="aigo">'+(s==='fail'?'Réessayer':'Passer à l\'IA')+'</button>';
  const b=$('aigo');if(b)b.onclick=()=>aiAsk(AI).then(ok=>{if(ok)aiUpgrade()})}
 /* applique l'IA à toutes les corrections qui n'en ont pas encore */
-function aiUpgrade(){for(const op of st.heals)if(!op.t&&!HEALC.has(hkey(op)))aiHeal(op,true)}
+function aiUpgrade(){for(const op of st.heals)if(!op.t&&!op.alt&&!HEALC.has(hkey(op)))aiHeal(op,true)}
 /* ---------- Moteur de profondeur (Depth Anything V2 small, Apache 2.0) : distance de chaque point, sur l'appareil ---------- */
 MODELS.depth={url:'https://huggingface.co/onnx-community/depth-anything-v2-small/resolve/main/onnx/model_quantized.onnx',mb:27.3,pref:'nvz-depth',s:'idle',sess:null,p:null,
  title:'Profondeur intelligente',txt:'Mise au point et Lumière studio utilisent un moteur d\'IA qui devine la distance de chaque point de la photo, directement sur ton téléphone.'};
@@ -1241,44 +1243,104 @@ async function depRun(im){const S=518,c=mk(S,S),x=c.getContext('2d',{willReadFre
  for(let j=0;j<ow*oh;j++){const v=(o[j]-mn)/sc*255;md.data[j*4]=md.data[j*4+1]=md.data[j*4+2]=v;md.data[j*4+3]=255}mx2.putImageData(md,0,0);
  const a=mk(im.width,im.height),ax=a.getContext('2d');ax.imageSmoothingQuality='high';ax.drawImage(mc,0,0,im.width,im.height);return a}
 AI.q=Promise.resolve();
-function aiHeal(op,silent){if(AI.s==='later'||AI.s==='fail')return;
+function aiHeal(op,silent){if(op.alt||AI.s==='later'||AI.s==='fail')return;
  AI.q=AI.q.then(async()=>{if(AI.s!=='ready'){const ok=await aiPrep(AI,'Démarrage du correcteur intelligent…');if(!ok){if(!silent&&AI.s!=='later'&&aiPref()!=='1'&&!dlg.open){if(await aiAsk(AI))aiUpgrade()}return}}
   if(HEALC.has(hkey(op))||!st.heals.includes(op)){busy(false);return}busyHold++;busy(true,'Correction en cours…');
   try{await paint();const e=await aiRun(op);if(e){HEALC.set(hkey(op),e);healVer++;req();sync()}}catch(err){AI.err=String(err&&err.message||err);toast('Correcteur intelligent indisponible : correcteur classique utilisé')}
   busyHold--;if(!queued)busy(false)})}
-async function aiRun(op){const OW=orig.naturalWidth||orig.width,OH=orig.naturalHeight||orig.height,pts=(op.pts||[[op.x,op.y]]).map(p=>[p[0]*OW,p[1]*OH]);
- const R=Math.max(2,op.r*OW),Rm=R*1.12+Math.max(2,OW/700);let bx0=1e9,by0=1e9,bx1=-1e9,by1=-1e9;
+async function aiRun(op){const OW=orig.naturalWidth||orig.width,OH=orig.naturalHeight||orig.height,lasso=!!op.lp,pts=(op.lp||op.pts||[[op.x,op.y]]).map(p=>[p[0]*OW,p[1]*OH]);
+ const R=lasso?0:Math.max(2,op.r*OW),Rm=lasso?Math.max(2.5,OW/450):R*1.12+Math.max(2,OW/700);let bx0=1e9,by0=1e9,bx1=-1e9,by1=-1e9;
  for(const [x,y] of pts){bx0=Math.min(bx0,x-Rm);by0=Math.min(by0,y-Rm);bx1=Math.max(bx1,x+Rm);by1=Math.max(by1,y+Rm)}
  const D=Math.max(bx1-bx0,by1-by0),M=Math.max(64,D*1.2),cx0=Math.max(0,Math.floor(bx0-M)),cy0=Math.max(0,Math.floor(by0-M)),cx1=Math.min(OW,Math.ceil(bx1+M)),cy1=Math.min(OH,Math.ceil(by1+M)),cw=cx1-cx0,ch=cy1-cy0;
  if(cw<8||ch<8)return null;const sc=Math.min(1,1280/Math.max(cw,ch)),fw=Math.max(8,Math.round(cw*sc)),fh=Math.max(8,Math.round(ch*sc));
  const fc=mk(fw,fh),fx=fc.getContext('2d',{willReadFrequently:true});fx.drawImage(orig,cx0,cy0,cw,ch,0,0,fw,fh);
  for(const o of st.heals){if(o===op)break;if(o.t)continue;const e=HEALC.get(hkey(o));if(e)fx.drawImage(e.c,(e.x*OW-cx0)*sc,(e.y*OH-cy0)*sc,e.w*OW*sc,e.h*OH*sc)}
  const drawHole=(x,r)=>{x.beginPath();x.lineCap='round';x.lineJoin='round';x.lineWidth=r*2;const q=pts.map(p=>[(p[0]-cx0)*sc,(p[1]-cy0)*sc]);
-  x.moveTo(q[0][0],q[0][1]);for(const p of q.slice(1))x.lineTo(p[0],p[1]);if(q.length===1)x.lineTo(q[0][0]+.01,q[0][1]);x.stroke()};
- const mc=mk(fw,fh),mx=mc.getContext('2d',{willReadFrequently:true});mx.fillStyle='#fff';mx.fillRect(0,0,fw,fh);mx.strokeStyle='#000';drawHole(mx,Rm*sc);
+  x.moveTo(q[0][0],q[0][1]);for(const p of q.slice(1))x.lineTo(p[0],p[1]);if(q.length===1)x.lineTo(q[0][0]+.01,q[0][1]);if(lasso){x.closePath();x.fill()}x.stroke()};
+ const mc=mk(fw,fh),mx=mc.getContext('2d',{willReadFrequently:true});mx.fillStyle='#fff';mx.fillRect(0,0,fw,fh);mx.strokeStyle=mx.fillStyle='#000';drawHole(mx,Rm*sc);
  const N=fw*fh,id=fx.getImageData(0,0,fw,fh).data,md=mx.getImageData(0,0,fw,fh).data,im=new Uint8Array(3*N),ma=new Uint8Array(N);
  for(let j=0;j<N;j++){im[j]=id[j*4];im[N+j]=id[j*4+1];im[2*N+j]=id[j*4+2];ma[j]=md[j*4]<128?0:255}
  const ort=window.ort,sess=AI.sess,feeds={};feeds[sess.inputNames[0]]=new ort.Tensor('uint8',im,[1,3,fh,fw]);feeds[sess.inputNames[1]]=new ort.Tensor('uint8',ma,[1,1,fh,fw]);
  const out=(await sess.run(feeds))[sess.outputNames[0]].data,res=new ImageData(fw,fh),rd=res.data;
  for(let j=0;j<N;j++){rd[j*4]=out[j];rd[j*4+1]=out[N+j];rd[j*4+2]=out[2*N+j];rd[j*4+3]=255}
+ {let nh=0,bad=0;for(let j=0;j<N;j+=5)if(!ma[j]){nh++;if(!out[j]&&!out[N+j]&&!out[2*N+j])bad++}if(nh>20&&bad>nh*.9)throw new Error('résultat vide')}
+ try{aiFinish(id,rd,ma,fw,fh,hkey(op))}catch(err){console.warn('Finition impossible, résultat brut gardé',err)}
  const pc=mk(fw,fh),px=pc.getContext('2d');px.putImageData(res,0,0);
- const fe=mk(fw,fh),fe2=fe.getContext('2d');fe2.filter=`blur(${Math.max(1,Math.round(Math.max(1.5,Rm*sc*.08)))}px)`;fe2.strokeStyle='#fff';drawHole(fe2,Rm*sc+Math.max(2,Rm*sc*.1));
+ const fe=mk(fw,fh),fe2=fe.getContext('2d');fe2.filter=`blur(${Math.max(1,Math.round(Math.max(1.5,Rm*sc*.08)))}px)`;fe2.strokeStyle=fe2.fillStyle='#fff';drawHole(fe2,Rm*sc+Math.max(2,Rm*sc*.1));
  px.globalCompositeOperation='destination-in';px.drawImage(fe,0,0);
  return {c:pc,x:cx0/OW,y:cy0/OH,w:cw/OW,h:ch/OH}}
 /* moteur déjà installé : chargé en silence à l'ouverture de l'onglet qui s'en sert */
 function aiWarm(){if(AI.s==='idle'&&aiPref()==='1')aiLoad(AI).then(ok=>{if(ok)aiUpgrade()})}
+/* ---------- Correcteur : finition du résultat de l'IA, contour libre, autre méthode ---------- */
+/* Raccorde le remplissage à la photo : 1) la teinte (membrane lissée entre le bord du trou et l'extérieur), 2) le grain (le modèle lisse trop : on remet le même grain que
+   autour du trou, mesuré sur la photo elle-même). S = photo d'origine, G = résultat du modèle (modifié sur place), ma = 0 dans le trou. */
+function aiFinish(S,G,ma,w,h,seed){
+ let x0=w,y0=h,x1=-1,y1=-1,nh=0;
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(!ma[y*w+x]){nh++;if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}
+ if(nh<4)return;
+ const hw=x1-x0+1,hh=y1-y0+1,cl=v=>v<0?0:v>255?255:v;
+ /* 1. teinte */
+ {const k=Math.max(3,Math.ceil(Math.max(hw,hh)/48)),gw=Math.ceil(hw/k),gh=Math.ceil(hh/k),NG=gw*gh,sum=[new Float64Array(NG),new Float64Array(NG),new Float64Array(NG)],cnt=new Int32Array(NG),has=new Uint8Array(NG);
+  for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){const j=y*w+x;if(ma[j])continue;const ci=(((y-y0)/k)|0)*gw+(((x-x0)/k)|0);has[ci]=1;
+   let kn=0,a0=0,a1=0,a2=0;for(const q of [x>0?j-1:-1,x<w-1?j+1:-1,y>0?j-w:-1,y<h-1?j+w:-1]){if(q<0||!ma[q])continue;kn++;a0+=S[q*4];a1+=S[q*4+1];a2+=S[q*4+2]}
+   if(!kn)continue;sum[0][ci]+=a0/kn-G[j*4];sum[1][ci]+=a1/kn-G[j*4+1];sum[2][ci]+=a2/kn-G[j*4+2];cnt[ci]++}
+  let nfix=0;for(let i=0;i<NG;i++)if(cnt[i])nfix++;
+  if(nfix){const m=[new Float32Array(NG),new Float32Array(NG),new Float32Array(NG)],mean=[0,0,0];
+   for(let c=0;c<3;c++){for(let i=0;i<NG;i++)if(cnt[i]){m[c][i]=sum[c][i]/cnt[i];mean[c]+=m[c][i]/nfix}for(let i=0;i<NG;i++)if(has[i]&&!cnt[i])m[c][i]=mean[c];
+    for(let it=0;it<160;it++)for(let gy=0;gy<gh;gy++)for(let gx=0;gx<gw;gx++){const i=gy*gw+gx;if(!has[i]||cnt[i])continue;let n=0,a=0;
+     for(const q of [gx>0?i-1:-1,gx<gw-1?i+1:-1,gy>0?i-gw:-1,gy<gh-1?i+gw:-1]){if(q<0||!has[q])continue;n++;a+=m[c][q]}if(n)m[c][i]=a/n}}
+   const up=[new Float32Array(hw*hh),new Float32Array(hw*hh),new Float32Array(hw*hh)],wt=new Float32Array(hw*hh);
+   for(let y=0;y<hh;y++)for(let x=0;x<hw;x++){const ci=((y/k)|0)*gw+((x/k)|0);if(has[ci]){wt[y*hw+x]=1;for(let c=0;c<3;c++)up[c][y*hw+x]=m[c][ci]}}
+   const bw=boxBlur(wt,hw,hh,k),bm=up.map(u=>boxBlur(u,hw,hh,k));
+   for(let y=0;y<hh;y++)for(let x=0;x<hw;x++){const j=(y+y0)*w+x+x0;if(ma[j]||bw[y*hw+x]<1e-4)continue;
+    for(let c=0;c<3;c++){let v=bm[c][y*hw+x]/bw[y*hw+x];v=v<-40?-40:v>40?40:v;G[j*4+c]=cl(G[j*4+c]+v)}}}}
+ /* 2. grain : on mesure la finesse du détail autour du trou et dans le remplissage, et on complète avec le même grain */
+ {const rho=Math.max(6,Math.min(48,Math.round(Math.max(hw,hh)*.15))),ex0=Math.max(0,x0-rho-3),ey0=Math.max(0,y0-rho-3),ex1=Math.min(w,x1+rho+4),ey1=Math.min(h,y1+rho+4),bw=ex1-ex0,bh=ey1-ey0,
+   Hm=new Uint8Array(bw*bh),Kn=new Uint8Array(bw*bh),Y=new Float32Array(bw*bh);
+  for(let y=0;y<bh;y++)for(let x=0;x<bw;x++){const j=(y+ey0)*w+x+ex0,i=y*bw+x,hole=!ma[j];Hm[i]=hole?1:0;Kn[i]=hole?0:1;const B=hole?G:S;Y[i]=.299*B[j*4]+.587*B[j*4+1]+.114*B[j*4+2]}
+  const mu=boxBlur(Y,bw,bh,1),D2=dilateBin(Hm,bw,bh,2),Dr=dilateBin(Hm,bw,bh,rho),DK=dilateBin(Kn,bw,bh,2),ring=[],inn=[],all=[];
+  for(let i=0;i<Y.length;i++){const a=Math.abs(Y[i]-mu[i]);if(Hm[i]){all.push(a);if(!DK[i])inn.push(a)}else if(Dr[i]&&!D2[i])ring.push(a)}
+  const mad=a=>{if(a.length<20)return 0;const n=Math.min(a.length,6000),t=new Float32Array(n),sp=a.length/n;for(let i=0;i<n;i++)t[i]=a[(i*sp)|0];t.sort();return t[n>>1]*1.4826};
+  const sR=mad(ring),sG=mad(inn.length>=20?inn:all);
+  const add=Math.min(14,Math.sqrt(Math.max(0,sR*sR-sG*sG)))/.943;
+  if(sR>=.7&&add>=.4){let sd=7;for(let i=0;i<seed.length;i++)sd=(sd*31+seed.charCodeAt(i))|0;const rnd=rng(sd),gs=()=>Math.sqrt(-2*Math.log(rnd()||1e-9))*Math.cos(6.2831853*rnd());
+   for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){const j=y*w+x;if(ma[j])continue;const nl=gs()*add;
+    G[j*4]=cl(G[j*4]+nl+gs()*add*.3);G[j*4+1]=cl(G[j*4+1]+nl+gs()*add*.3);G[j*4+2]=cl(G[j*4+2]+nl+gs()*add*.3)}}}}
+/* distance (approchée) de chaque point du trou au bord du trou */
+function holeDepth(hole,W,H){const d=new Float32Array(W*H),INF=1e9;for(let i=0;i<d.length;i++)d[i]=hole[i]?INF:0;
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++){const i=y*W+x;if(!d[i])continue;let v=d[i];
+  if(x>0)v=Math.min(v,d[i-1]+1);if(y>0){v=Math.min(v,d[i-W]+1);if(x>0)v=Math.min(v,d[i-W-1]+1.414);if(x<W-1)v=Math.min(v,d[i-W+1]+1.414)}d[i]=v}
+ for(let y=H-1;y>=0;y--)for(let x=W-1;x>=0;x--){const i=y*W+x;if(!d[i])continue;let v=d[i];
+  if(x<W-1)v=Math.min(v,d[i+1]+1);if(y<H-1){v=Math.min(v,d[i+W]+1);if(x<W-1)v=Math.min(v,d[i+W+1]+1.414);if(x>0)v=Math.min(v,d[i+W-1]+1.414)}d[i]=v}
+ for(let i=0;i<d.length;i++)if(d[i]>=INF)d[i]=1e4;return d}
+/* tracé à main levée -> peu de points (Douglas-Peucker ; y est corrigé par le rapport de la photo) */
+function simplifyPts(P,eps,asp){if(P.length<4)return P.slice();const keep=new Uint8Array(P.length),stk=[[0,P.length-1]];keep[0]=keep[P.length-1]=1;
+ const dist=(p,a,b)=>{const ax=a[0],ay=a[1]*asp,bx=b[0],by=b[1]*asp,px=p[0],py=p[1]*asp,dx=bx-ax,dy=by-ay,l=dx*dx+dy*dy;let t=l?((px-ax)*dx+(py-ay)*dy)/l:0;t=t<0?0:t>1?1:t;return Math.hypot(px-ax-t*dx,py-ay-t*dy)};
+ while(stk.length){const [i,j]=stk.pop();let m=-1,mi=-1;for(let k=i+1;k<j;k++){const d=dist(P[k],P[i],P[j]);if(d>m){m=d;mi=k}}if(m>eps){keep[mi]=1;stk.push([i,mi],[mi,j])}}
+ return P.filter((_,i)=>keep[i])}
+function lassoDone(L){const asp=src.height/src.width,q=simplifyPts(L.pts,.0012,asp);let A=0;
+ for(let i=0;i<q.length;i++){const a=q[i],b=q[(i+1)%q.length];A+=a[0]*b[1]*asp-b[0]*a[1]*asp}A=Math.abs(A)/2;
+ if(q.length<3||A<1e-5){toast('Entoure la zone en refermant le tracé');req();return}
+ const op={lp:q.map(p=>[+p[0].toFixed(4),+p[1].toFixed(4)])};busy(true);
+ setTimeout(()=>{set(()=>{st.heals=st.heals.concat([op])});aiHeal(op);if(st.heals.length===1&&AI.s!=='ready')toast('Corrigé · Annuler pour revenir')},16)}
+const healHint=()=>hmode==='lasso'?'Dessine le contour de ce que tu veux retirer (objet, personne, panneau) : le tracé se referme tout seul quand tu relâches. Zoome pour être plus précis.':'Entoure largement le défaut (bouton, poussière, fil, objet, personne) en le recouvrant entièrement, puis relâche : il disparaît. Zoome pour plus de précision.';
+/* dernière correction : IA <-> méthode classique (par morceaux voisins), au choix selon la photo */
+function healAltUI(){const b=$('healAlt');if(!b)return;const op=st.heals[st.heals.length-1];b.disabled=!(op&&!op.t&&AI.s==='ready');b.textContent=op&&op.alt?'Revenir à la méthode intelligente':'Essayer l\'autre méthode'}
 /* ---------- Retouche : correcteur et lissage ---------- */
 /* Correcteur « remplissage intelligent » : reconstruction multi-échelle par patchs (type PatchMatch),
    la zone est recréée à partir de morceaux de l'image voisine, en respectant les contours. */
 function healOp(c,op){const e=HEALC.get(hkey(op));if(e){c.getContext('2d').drawImage(e.c,e.x*c.width,e.y*c.height,e.w*c.width,e.h*c.height);return}if(!inpaintOp(c,op))healPatch(c,op)}
 const hkey=op=>srcId+'|'+JSON.stringify(op);
-function inpaintOp(c,op){const w=c.width,h=c.height,pts=(op.pts||[[op.x,op.y]]).map(p=>[p[0]*w,p[1]*h]),R=Math.max(2,op.r*w)+1;
+function inpaintOp(c,op){const w=c.width,h=c.height,lasso=!!op.lp,pts=(op.lp||op.pts||[[op.x,op.y]]).map(p=>[p[0]*w,p[1]*h]),R=lasso?Math.max(2,w/450):Math.max(2,op.r*w)+1;
  let bx0=1e9,by0=1e9,bx1=-1e9,by1=-1e9;for(const [x,y] of pts){bx0=Math.min(bx0,x-R);by0=Math.min(by0,y-R);bx1=Math.max(bx1,x+R);by1=Math.max(by1,y+R)}
  const D=Math.max(bx1-bx0,by1-by0),M0=Math.max(28,D*2.2);
  const x0=Math.max(0,Math.floor(bx0-M0)),y0=Math.max(0,Math.floor(by0-M0)),x1=Math.min(w,Math.ceil(bx1+M0)),y1=Math.min(h,Math.ceil(by1+M0)),W=x1-x0,H=y1-y0;if(W<16||H<16)return false;
  const ctx=c.getContext('2d',{willReadFrequently:true}),img=ctx.getImageData(x0,y0,W,H),d=img.data,N=W*H;
  const A=[new Float32Array(N),new Float32Array(N),new Float32Array(N)],hole=new Uint8Array(N),depth=new Float32Array(N);
- for(let y=0;y<H;y++)for(let x=0;x<W;x++){const j=y*W+x,px=x+x0+.5,py=y+y0+.5;let m=-1e9;for(const [cx,cy] of pts){const v=R-Math.hypot(px-cx,py-cy);if(v>m)m=v}depth[j]=m;if(m>0)hole[j]=1;for(let k=0;k<3;k++)A[k][j]=d[j*4+k]}
+ let rast=null;if(lasso){const t=mk(W,H),tx=t.getContext('2d',{willReadFrequently:true});tx.fillStyle=tx.strokeStyle='#fff';tx.lineJoin='round';tx.lineWidth=R*2;tx.beginPath();
+  pts.forEach((q,i)=>i?tx.lineTo(q[0]-x0,q[1]-y0):tx.moveTo(q[0]-x0,q[1]-y0));tx.closePath();tx.fill();tx.stroke();rast=tx.getImageData(0,0,W,H).data}
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++){const j=y*W+x,px=x+x0+.5,py=y+y0+.5;let m=-1e9;if(rast)m=rast[j*4+3]>127?1:-1;else for(const [cx,cy] of pts){const v=R-Math.hypot(px-cx,py-cy);if(v>m)m=v}depth[j]=m;if(m>0)hole[j]=1;for(let k=0;k<3;k++)A[k][j]=d[j*4+k]}
+ if(rast){const dt=holeDepth(hole,W,H);for(let j=0;j<N;j++)if(hole[j])depth[j]=dt[j]}
  /* pyramide */
  const L=[{w:W,h:H,A,hole}];
  while(L.length<6){const t=L[L.length-1],nw=t.w>>1,nh=t.h>>1;let hb=0;for(let j=0;j<t.hole.length;j++)if(t.hole[j]){hb=1;break}
@@ -1327,7 +1389,7 @@ function dist(A,w,h,p,q,P,best){const px=p%w,py=(p/w)|0,qx=q%w,qy=(q/w)|0;let s=
   for(let dx=-P;dx<=P;dx++){const x=px+dx;if(x<0||x>=w)continue;const a=ro+x,b=so+qx+dx,e0=R0[a]-R0[b],e1=R1[a]-R1[b],e2=R2[a]-R2[b];s+=e0*e0+e1*e1+e2*e2}
   if(s>=best)return s}
  return s}
-function healPatch(c,op){const w=c.width,h=c.height,pts=(op.pts||[[op.x,op.y]]).map(p=>[p[0]*w,p[1]*h]),R=Math.max(2,op.r*w),B=Math.max(3,R*.6);
+function healPatch(c,op){if(op.lp)return;const w=c.width,h=c.height,pts=(op.pts||[[op.x,op.y]]).map(p=>[p[0]*w,p[1]*h]),R=Math.max(2,op.r*w),B=Math.max(3,R*.6);
  let bx0=1e9,by0=1e9,bx1=-1e9,by1=-1e9;for(const [x,y] of pts){bx0=Math.min(bx0,x-R);by0=Math.min(by0,y-R);bx1=Math.max(bx1,x+R);by1=Math.max(by1,y+R)}
  const D=Math.max(bx1-bx0,by1-by0),S=D*2.3+B*2;
  const x0=Math.max(0,Math.floor(bx0-S)),y0=Math.max(0,Math.floor(by0-S)),x1=Math.min(w,Math.ceil(bx1+S)),y1=Math.min(h,Math.ceil(by1+S)),W=x1-x0,H=y1-y0;if(W<6||H<6)return;
@@ -1517,7 +1579,8 @@ function toolOverlay(m){const W=view.width,H=view.height,acc=accent();
  if(m==='heal'&&magFlash){if(!magFlash.t){magFlash.t=Date.now()+1000;setTimeout(req,1050)}if(Date.now()<magFlash.t){const t=mk(W,H),x=t.getContext('2d');x.fillStyle=acc;x.fillRect(0,0,W,H);x.globalCompositeOperation='destination-in';x.drawImage(magFlash.c,0,0,W,H);vctx.globalAlpha=.45;vctx.drawImage(t,0,0);vctx.globalAlpha=1}else magFlash=null}
  if(m==='heal'&&rtool!=='heal'&&painting)for(const [mk2,has] of [[smask,smoothHas&&rtool!=='blur'],[bmask,blurHas&&rtool!=='smooth']]){if(!has)continue;const t=mk(W,H),x=t.getContext('2d');x.fillStyle=acc;x.fillRect(0,0,W,H);x.globalCompositeOperation='destination-in';x.drawImage(mk2,0,0,W,H);vctx.globalAlpha=.3;vctx.drawImage(t,0,0);vctx.globalAlpha=1}
  if(m==='heal'&&healStroke){const rr=healStroke.r*W;vctx.fillStyle=acc;vctx.globalAlpha=.45;for(const p of healStroke.pts){vctx.beginPath();vctx.arc(p[0]*W,p[1]*H,rr,0,TAU);vctx.fill()}vctx.globalAlpha=1}
- if(cursor){const r=(m==='paint'?+$('bsize').value/100*Math.min(W,H):+$('rsize').value/200*W);vctx.lineWidth=Math.max(2,W/400);vctx.strokeStyle='#fff';vctx.beginPath();vctx.arc(cursor[0]*W,cursor[1]*H,r,0,TAU);vctx.stroke();vctx.strokeStyle=acc;vctx.lineWidth=Math.max(1,W/800);vctx.stroke()}}
+ if(m==='heal'&&healLasso&&healLasso.pts.length>1){const q=healLasso.pts;vctx.beginPath();q.forEach((p,i)=>i?vctx.lineTo(p[0]*W,p[1]*H):vctx.moveTo(p[0]*W,p[1]*H));vctx.closePath();vctx.fillStyle=acc;vctx.globalAlpha=.3;vctx.fill();vctx.globalAlpha=1;vctx.lineJoin='round';vctx.lineWidth=Math.max(2,W/400);vctx.strokeStyle='#fff';vctx.stroke();vctx.strokeStyle=acc;vctx.lineWidth=Math.max(1,W/800);vctx.stroke()}
+ if(cursor&&!(m==='heal'&&rtool==='heal'&&hmode==='lasso')){const r=(m==='paint'?+$('bsize').value/100*Math.min(W,H):+$('rsize').value/200*W);vctx.lineWidth=Math.max(2,W/400);vctx.strokeStyle='#fff';vctx.beginPath();vctx.arc(cursor[0]*W,cursor[1]*H,r,0,TAU);vctx.stroke();vctx.strokeStyle=acc;vctx.lineWidth=Math.max(1,W/800);vctx.stroke()}}
 function cropOverlay(){const W=view.width,H=view.height,k=st.geo.c,X=k.x*W,Y=k.y*H,w=k.w*W,h=k.h*H,acc=accent(),lw=Math.max(2,W/300);
  vctx.save();vctx.fillStyle='rgba(8,6,10,.6)';vctx.beginPath();vctx.rect(0,0,W,H);vctx.rect(X,Y,w,h);vctx.fill('evenodd');
  vctx.strokeStyle='rgba(255,255,255,.5)';vctx.lineWidth=Math.max(1,W/700);vctx.beginPath();for(const f of [1/3,2/3]){vctx.moveTo(X+w*f,Y);vctx.lineTo(X+w*f,Y+h);vctx.moveTo(X,Y+h*f);vctx.lineTo(X+w,Y+h*f)}vctx.stroke();
@@ -1615,7 +1678,7 @@ function sync(){
  radio('fmtchips',st.fmt);radio('frmchips',st.frame);$('capf').hidden=!FRCAP.has(st.frame);$('capl').textContent=st.frame===8?'Nom sur la carte':st.frame===12?'Texte sous la page':'Légende du Polaroid';if(document.activeElement!==$('cap'))$('cap').value=st.cap;
  $('rk').disabled=!st.ref;$('rkc').classList.toggle('off',!st.ref);$('rk').value=st.rk;$('rko').textContent=st.rk;fillPct($('rk'));$('refdel').hidden=!st.ref;
  if(st.ref&&st.ref.t){$('refimg').src=st.ref.t;$('refimg').hidden=false;$('refph').hidden=true}else{$('refimg').hidden=true;$('refph').hidden=false;$('refph').textContent=st.ref?'Importée':'Aucune'}
- stkUI();$('healUndo').disabled=!st.heals.length;$('healClear').disabled=!st.heals.length&&!smoothHas&&!blurHas;
+ stkUI();$('healUndo').disabled=!st.heals.length;healAltUI();$('healClear').disabled=!st.heals.length&&!smoothHas&&!blurHas;
  $('code').value=toCode(st);$('undo').disabled=!hist.length;$('redo').disabled=!redoS.length;$('resetTop').disabled=!dirty();
  const g=st.geo,has={filtres:st.p>0,effets:st.e>0||(maskHas&&zmode!=='all'&&st.e2>0),reglages:SL.some(q=>st.a[q[0]]),recadrer:g.a||g.r||g.f||g.c.w<1||g.c.h<1,retouche:st.heals.length>0||smoothHas||blurHas,ambiance:!!st.ref,cadre:st.fmt>0||st.frame>0,stickers:st.stk.length>0,dessin:(st.drw||[]).length>0,fond:bgOn()};
  document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('has',!!has[t.dataset.tab]));
@@ -1703,10 +1766,13 @@ function cropUp(){if(!cdrag)return;cdrag=null;commit()}
 
 /* ---------- Retouche ---------- */
 function setTool(t){rtool=t;for(const [id,v] of [['tHeal','heal'],['tSmooth','smooth'],['tBlur','blur'],['tErase','erase']])$(id).setAttribute('aria-pressed',v===t);
- $('rhint').textContent=t==='heal'?'Entoure largement le défaut (bouton, poussière, fil, objet, personne) en le recouvrant entièrement, puis relâche : il disparaît. Zoome pour plus de précision.':t==='smooth'?'Peins sur la peau (rides, pores, rougeurs) : elle est adoucie en gardant les contours nets. Le résultat s\'affiche quand tu relâches.':t==='blur'?'Peins sur ce que tu veux flouter (visage, plaque, texte, arrière-plan). Le flou s\'affiche quand tu relâches.':'Peins pour retirer le lissage ou le flou.';rUI();title();req()}
-function rUI(){const brush=rtool==='heal'||rsel==='brush';$('rseg').hidden=!(rtool!=='heal'&&rsel==='magic');$('rblc').hidden=rtool!=='blur';aiUI();$('rmode').hidden=rtool==='heal';$('redge').hidden=rtool==='heal';$('rsizec').hidden=!brush;$('rtolc').hidden=brush;
+ $('rhint').textContent=t==='heal'?healHint():t==='smooth'?'Peins sur la peau (rides, pores, rougeurs) : elle est adoucie en gardant les contours nets. Le résultat s\'affiche quand tu relâches.':t==='blur'?'Peins sur ce que tu veux flouter (visage, plaque, texte, arrière-plan). Le flou s\'affiche quand tu relâches.':'Peins pour retirer le lissage ou le flou.';rUI();title();req()}
+function rUI(){const brush=rtool==='heal'||rsel==='brush';$('rseg').hidden=!(rtool!=='heal'&&rsel==='magic');$('rblc').hidden=rtool!=='blur';aiUI();$('rmode').hidden=rtool==='heal';$('redge').hidden=rtool==='heal';$('rsizec').hidden=!brush||(rtool==='heal'&&hmode==='lasso');$('hmode').hidden=rtool!=='heal';$('hBrush').setAttribute('aria-pressed',hmode==='brush');$('hLasso').setAttribute('aria-pressed',hmode==='lasso');$('rtolc').hidden=brush;
  $('rBrush').setAttribute('aria-pressed',rsel==='brush');$('rMagic').setAttribute('aria-pressed',rsel==='magic');$('eSoft').setAttribute('aria-pressed',!rhard);$('eHard').setAttribute('aria-pressed',!!rhard);
  if(rtool!=='heal'&&rsel==='magic')$('rhint').textContent=(rtool==='erase'?'Touche une zone pour y retirer le lissage et le flou. ':rtool==='blur'?'Touche une zone (ciel, mur, fond, visage…) : elle est floutée en suivant ses couleurs. ':'Touche une zone de peau : elle est lissée en suivant ses couleurs. ')+'Zone incomplète ? Augmente la tolérance ou touche encore.'}
+$('hBrush').onclick=()=>{hmode='brush';setTool('heal')};$('hLasso').onclick=()=>{hmode='lasso';setTool('heal')};
+$('healAlt').onclick=()=>{const i=st.heals.length-1,op=st.heals[i];if(!op||op.t)return;const n=Object.assign({},op);if(op.alt)delete n.alt;else n.alt=1;busy(true);
+ setTimeout(()=>{set(()=>{st.heals=st.heals.slice(0,i).concat([n])});if(!n.alt)aiHeal(n);toast(n.alt?'Méthode par morceaux voisins · Annuler pour revenir':'Méthode intelligente')},16)};
 $('rBrush').onclick=()=>{rsel='brush';setTool(rtool)};$('rMagic').onclick=()=>{rsel='magic';setTool(rtool)};
 $('eSoft').onclick=()=>{rhard=0;rUI()};$('eHard').onclick=()=>{rhard=1;rUI()};
 $('rtol').addEventListener('input',e=>{$('rtolo').textContent=e.target.value;fillPct(e.target)});fillPct($('rtol'));
@@ -1788,10 +1854,10 @@ new ResizeObserver(()=>applyZ()).observe($('photo'));
 
 /* ---------- Gestes sur la photo ---------- */
 const cmpOn=v=>{if(cmp===v)return;cmp=v;if(v)flash('Original');req()};
-const P=new Map();let mtap=null,rOp=null,pinch=null,afterPinch=false,g=null,pan=null,lastTap={t:0,x:0,y:0},healStroke=null;
+const P=new Map();let mtap=null,rOp=null,pinch=null,afterPinch=false,g=null,pan=null,lastTap={t:0,x:0,y:0},healStroke=null,healLasso=null;
 const brushPx=()=>+$('bsize').value/100*Math.min(mask.width,mask.height);
 function cancelOne(){clearTimeout(g&&g.t);if(g&&g.hold)cmpOn(false);g=null;pan=null;sdrag=false;
- if(painting){painting=false;last=null;if(mode()==='paint')sync()}if(rOp){rOp=null;mKey=''}mtap=null;healStroke=null;if(cdrag){cdrag=null;commit()}if(sk){sk=null;commit()}cursor=null;req()}
+ if(painting){painting=false;last=null;if(mode()==='paint')sync()}if(rOp){rOp=null;mKey=''}mtap=null;healStroke=null;healLasso=null;if(cdrag){cdrag=null;commit()}if(sk){sk=null;commit()}cursor=null;req()}
 view.addEventListener('pointerdown',e=>{view.setPointerCapture(e.pointerId);P.set(e.pointerId,{x:e.clientX,y:e.clientY});
  if(P.size===2){cancelOne();const [a,b]=[...P.values()],m=local((a.x+b.x)/2,(a.y+b.y)/2);pinch={d:Math.hypot(a.x-b.x,a.y-b.y)||1,z:Z.z,m,tx:Z.tx,ty:Z.ty};afterPinch=true;return}
  if(P.size>2||afterPinch)return;oneDown(e)});
@@ -1815,7 +1881,7 @@ function oneDown(e){const m=mode();
  if(m==='crop'){cropDown(e);if(!cdrag&&Z.z>1.01)startPan(e);return}
  if(m==='paint'){if(!st.e){toast('Choisis d\'abord un effet');return}e.preventDefault();painting=true;last=null;maskHas=true;const p=nrm(e);strokeTo(mctx,mask,[p[0]*mask.width,p[1]*mask.height],brushPx(),erase);cursor=p;maskVer++;req();return}
  if(m==='heal'){e.preventDefault();const p=nrm(e);if(rtool!=='heal'&&rsel==='magic'){mtap={x:e.clientX,y:e.clientY,p};return}painting=true;last=null;cursor=p;
-  if(rtool==='heal'){healStroke={pts:[p],r:+$('rsize').value/200}}else{if(rtool==='smooth')smoothHas=true;if(rtool==='blur')blurHas=true;rOp={t:rtool,r:+(+$('rsize').value/200*1.4).toFixed(4),h:rhard,pts:[p]};rStroke(p,true)}req();return}
+  if(rtool==='heal'){if(hmode==='lasso')healLasso={pts:[p]};else healStroke={pts:[p],r:+$('rsize').value/200}}else{if(rtool==='smooth')smoothHas=true;if(rtool==='blur')blurHas=true;rOp={t:rtool,r:+(+$('rsize').value/200*1.4).toFixed(4),h:rhard,pts:[p]};rStroke(p,true)}req();return}
  const r=crect(),lx=r.x+r.w*split;if(!$('split').hidden&&Math.abs(e.clientX-lx)<26&&e.clientY>r.y&&e.clientY<r.y+r.h){sdrag=true;return}
  g={x:e.clientX,y:e.clientY,moved:false,hold:false};if(Z.z>1.01)startPan(e);
  g.t=setTimeout(()=>{if(g&&!g.moved){g.hold=true;cmpOn(true)}},200)}
@@ -1828,6 +1894,7 @@ function oneMove(e){const m=mode();
  if(mtap){if(Math.hypot(e.clientX-mtap.x,e.clientY-mtap.y)>12)mtap=null;return}
  if(m==='paint'||m==='heal'){const p=nrm(e);if(e.pointerType==='mouse'||painting)cursor=p;
   if(painting){if(m==='paint'){strokeTo(mctx,mask,[p[0]*mask.width,p[1]*mask.height],brushPx(),erase);maskVer++}
+   else if(rtool==='heal'&&healLasso){const l=healLasso.pts[healLasso.pts.length-1];if(Math.hypot(p[0]-l[0],(p[1]-l[1])*src.height/src.width)>.0025)healLasso.pts.push(p)}
    else if(rtool==='heal'&&healStroke){const l=healStroke.pts[healStroke.pts.length-1],sp=healStroke.r*.35;if(Math.hypot(p[0]-l[0],(p[1]-l[1])*src.height/src.width)>sp)healStroke.pts.push(p)}
    else{rStroke(p,false);if(rOp){const l=rOp.pts[rOp.pts.length-1];if(Math.hypot(p[0]-l[0],(p[1]-l[1])*src.height/src.width)>rOp.r*.12)rOp.pts.push(p)}}}
   req();return}
@@ -1842,7 +1909,7 @@ function oneUp(e){const m=mode();
  if(sdrag){sdrag=false;return}
  if(mtap){const p=mtap.p;mtap=null;if(m!=='heal')return;busy(true);setTimeout(()=>{set(()=>{st.heals=st.heals.concat([{t:rtool,m:1,x:+p[0].toFixed(4),y:+p[1].toFixed(4),tol:+$('rtol').value,h:rhard}])});const o=st.heals[st.heals.length-1];if(o&&o.m){magFlash={c:magicMask(o.x,o.y,o.tol,o.h),t:0};req()}toast('Zone sélectionnée · Annuler la dernière pour revenir')},16);return}
  if(painting){painting=false;last=null;if(e.pointerType!=='mouse')cursor=null;
-  if(m==='heal'&&rtool==='heal'&&healStroke){const op={pts:healStroke.pts.map(p=>[+p[0].toFixed(4),+p[1].toFixed(4)]),r:+healStroke.r.toFixed(4)};healStroke=null;busy(true);
+  if(m==='heal'&&rtool==='heal'&&healLasso){const L=healLasso;healLasso=null;lassoDone(L)}else if(m==='heal'&&rtool==='heal'&&healStroke){const op={pts:healStroke.pts.map(p=>[+p[0].toFixed(4),+p[1].toFixed(4)]),r:+healStroke.r.toFixed(4)};healStroke=null;busy(true);
    setTimeout(()=>{set(()=>{st.heals=st.heals.concat([op])});aiHeal(op);if(st.heals.length===1&&AI.s!=='ready')toast('Corrigé · Annuler pour revenir')},16)}else if(m==='heal'&&rOp){const op=rOp;rOp=null;op.pts=op.pts.map(p=>[+p[0].toFixed(4),+p[1].toFixed(4)]);busy(true);setTimeout(()=>set(()=>{st.heals=st.heals.concat([op])}),16)}else sync();return}
  if(!g)return;clearTimeout(g.t);
  if(g.hold)cmpOn(false);
