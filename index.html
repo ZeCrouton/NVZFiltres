@@ -67,7 +67,8 @@ svg{flex:none}
 .note{left:50%;bottom:10px;transform:translateX(-50%);max-width:calc(100% - 24px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;pointer-events:none;transition:opacity .45s}.note.tap{pointer-events:auto}.note.gone{opacity:0}
 .flash{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) scale(.94);padding:12px 22px;border-radius:18px;background:rgba(0,0,0,.55);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);font:800 var(--fs-d) Syne,sans-serif;opacity:0;pointer-events:none;transition:opacity .18s,transform .18s;white-space:nowrap}
 .flash.show{opacity:1;transform:translate(-50%,-50%) scale(1)}
-.busy{position:absolute;left:50%;bottom:18px;z-index:6;display:flex;align-items:center;gap:10px;padding:10px 18px 10px 12px;border-radius:999px;background:rgba(0,0,0,.62);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);color:#fff;font:700 var(--fs-b) Inter,sans-serif;white-space:nowrap;pointer-events:none;opacity:0;transform:translate(-50%,8px);visibility:hidden}
+.busy{position:absolute;left:50%;bottom:18px;z-index:6;display:flex;align-items:center;gap:10px;padding:10px 18px 10px 12px;border-radius:999px;background:rgba(0,0,0,.62);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);color:#fff;font:700 var(--fs-b) Inter,sans-serif;white-space:nowrap;width:max-content;max-width:calc(100% - 24px);pointer-events:none;opacity:0;transform:translate(-50%,8px);visibility:hidden}
+@media(max-width:600px){.busy{white-space:normal;text-align:left;line-height:1.3;padding:9px 16px 9px 12px;border-radius:20px;font-size:var(--fs-s)}.busy span{min-width:0;overflow-wrap:anywhere}}
 .busy.on{visibility:visible;animation:busyIn .25s .18s both}
 .busy.on.now{animation:none;opacity:1;transform:translate(-50%,0)}
 .busy i,.dspin{flex:none;width:20px;height:20px;border-radius:50%;border:3px solid rgba(255,255,255,.25);border-top-color:var(--acc);animation:spin .8s linear infinite;will-change:transform}
@@ -224,6 +225,9 @@ progress{width:100%;height:8px;margin:0 0 12px;accent-color:var(--acc)}
 #zbox .row{margin:8px 0}
 .fxtip{display:flex;align-items:center;gap:10px;margin:8px 0 2px;padding:10px 12px;border-radius:14px;background:var(--glass);border:1px solid var(--edge);font-size:var(--fs-s);line-height:1.35}
 .fxtip .btn{flex:none;min-height:38px;padding:0 12px;font-size:var(--fs-s)}
+@media(min-width:861px){#fxcats{gap:6px}#fxcats .chip{min-height:34px;padding:0 11px}}
+.fxtip:has(.sw,.chips){flex-wrap:wrap}.fxtip:has(.sw,.chips)>span{flex:1 1 100%}
+.fxtip .sw{margin:0;gap:8px;flex:1 1 100%}.fxtip .sw button{width:36px;height:36px}.fxtip .chips{flex:1 1 100%;gap:6px}.fxtip .chip{min-height:34px;padding:0 11px}
 .aist{display:flex;align-items:center;gap:8px;margin:10px 0 0;padding:9px 12px;border-radius:14px;background:var(--glass);font-size:var(--fs-s);line-height:1.35}
 .aist i{flex:none;width:9px;height:9px;border-radius:50%;background:var(--mute)}
 .aist.ok i{background:#4cd97b;box-shadow:0 0 8px #4cd97b}
@@ -415,6 +419,7 @@ mark{background:var(--acc);color:var(--acc-ink);border-radius:4px;padding:0 2px}
           <button data-t="bg" role="radio" aria-pressed="false" aria-checked="false"><svg viewBox="0 0 56 42"><path fill-rule="evenodd" fill="currentColor" d="M9 2h38a7 7 0 017 7v24a7 7 0 01-7 7H9a7 7 0 01-7-7V9a7 7 0 017-7zM28 8.5a6.5 6.5 0 100 13 6.5 6.5 0 000-13zM15 40c0-8.5 5.5-13 13-13s13 4.5 13 13z"/></svg><span>L'arrière-plan</span></button>
         </div>
         <p class="tgthelp" id="tgthelp"></p>
+        <div class="chips scroll" id="fxcats" role="radiogroup" aria-label="Catégorie d'effets"></div>
         <div class="strip" id="fxstrip" data-kind="e" role="listbox" aria-label="Effets originaux"></div>
         <p class="fxtip" id="fxtip" hidden></p>
         <div id="zbox" hidden>
@@ -437,7 +442,6 @@ mark{background:var(--acc);color:var(--acc-ink);border-radius:4px;padding:0 2px}
           <div class="sw" id="bgsw" hidden></div>
           <div class="ctl" id="bgbc" hidden><label for="bgb">Flou</label><input type="range" id="bgb" min="5" max="100" value="50"><output id="bgbo">50</output></div>
           <div class="row" id="bgph" hidden><button class="btn" id="bgpick">Changer la photo de fond</button></div>
-          <div class="chips scroll" id="bghue" role="radiogroup" aria-label="Couleur gardée" hidden></div>
           <h4>Affiner</h4>
           <div class="ctl"><label for="bge">Bords doux</label><input type="range" id="bge" min="0" max="100" value="0"><output id="bgeo">0</output></div>
           <div class="row"><button class="btn" id="fixgo">Corriger au pinceau</button></div>
@@ -836,6 +840,16 @@ function cineFx(s,w,h,d,t,k=1){const sway=t==null?0:Math.sin(t*TAU)*.22,RD=[255,
   const mid=1-Math.abs(q-.5)*2,lit=Math.pow(L,1.15)*1.5+.04,ex=(u-.5)*1.6,ey=(v-.5)*1.6,vg=1-.38*Math.min(1,ex*ex+ey*ey),hi=Math.max(0,L-.72)*1.4;
   for(let m=0;m<3;m++){const col=RD[m]+(BL[m]-RD[m])*q+(m===1?-30*mid:m===2?12*mid:0),o=s[i+m],
    gl=(col*lit+o*.18+255*hi*.55)*vg;d[i+m]=o+(gl-o)*a}}}}
+/* Aura : halo lumineux de la couleur choisie autour du sujet, le reste est un peu assombri */
+function auraFx(s,w,h,d){const A=subOr(w,h),n=w*h,M=Math.max(w,h),col=hexRgb(st.ac||'#ffd23f'),L=[[M/16,.9],[M/38,.85],[M/110,.9]].map(([r,al])=>[lblur(A,w,h,r),al]);
+ for(let j=0,i=0;j<n;j++,i+=4){const a=A[j],g=L[0][0][j]*L[0][1]+L[1][0][j]*L[1][1]+L[2][0][j]*L[2][1];
+  for(let c=0;c<3;c++)d[i+c]=s[i+c]*a+(s[i+c]*.72+col[c]*g)*(1-a);d[i+3]=s[i+3]}}
+/* Une couleur : seule la teinte choisie reste en couleur, tout le reste passe en noir et blanc */
+function huePickFx(s,w,h,d){const hu=(BGHUE[st.ah??0]||BGHUE[0])[1];
+ for(let i=0;i<s.length;i+=4){const r=s[i],g=s[i+1],b=s[i+2],mx=Math.max(r,g,b),mn=Math.min(r,g,b),L=.299*r+.587*g+.114*b,ch=mx-mn;let keep=0;
+  if(ch>18){let q;if(mx===r)q=((g-b)/ch)%6;else if(mx===g)q=(b-r)/ch+2;else q=(r-g)/ch+4;q*=60;if(q<0)q+=360;let dh=Math.abs(q-hu);if(dh>180)dh=360-dh;
+   keep=Math.max(0,Math.min(1,(34-dh)/14))*Math.min(1,(ch-18)/40)}
+  d[i]=L+(r-L)*keep;d[i+1]=L+(g-L)*keep;d[i+2]=L+(b-L)*keep;d[i+3]=s[i+3]}}
 const EF=[
  ['Aucun',null,0],
  ['Game Boy',(s,w,h,d)=>{const c=Math.max(1,Math.round(w/160)),P=[[15,56,15],[48,98,48],[139,172,15],[200,220,120]],B=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5];
@@ -930,11 +944,23 @@ const EF=[
  ["Polaroid",polaFx,1,0,""],
  ["Cinémagraphe",flowFx,1,0,""],
  ["Puzzle",puzzleFx,0,0,""],
- ["Typo",typoFx,0,0,""]
+ ["Typo",typoFx,0,0,""],
+ ["Aura",auraFx,0,0,"sub",1],
+ ["Une couleur",huePickFx,0,0,""]
 ];
 const ordOf=(L,names)=>{const o=names.map(n=>L.findIndex(x=>x[0]===n)).filter(i=>i>=0);L.forEach((x,i)=>{if(!o.includes(i))o.push(i)});return o};
 const POR=ordOf(PR,['Original','Vif','Chaud','Noir & blanc','Doux','Froid','Vintage','Heure dorée','Cinéma','Dramatique','Pop','Fané','Matin','Pellicule douce','Instantané','Méditerranée','Sépia','Noir intense','Blockbuster','Pastel','Rétro 70','Brume','Automne','Lomo','Argentique','Rosé','Toscane','Diapo 64','Forêt','Rétro 90','Sans blanchiment','Croisé','Nuit américaine','Lavande','Néon nuit','Sélénium','Vieux papier','Psyché']);
-const EOR=ordOf(EF,['Aucun',"Photo 3D","Vertigo","Désintégration","Contour néon","Neige","Pluie","Confettis","Pétales","Traînée","Sortie du cadre","Caricature","Mise au point","Lumière studio","Reflet dans l'eau","Polaroid","Cinémagraphe","Puzzle","Typo",'Bokeh','Lumière ciné','Miniature','Néon','Glitch','VHS','Fisheye','Petite planète','Miroir','Croquis','Kaléidoscope','Trame BD','Anaglyphe 3D','Prisme','Ondes','Tourbillon','Infrarouge','Caméra thermique','Risographie','Cyanotype','Mac 1-bit','Game Boy','Terminal']);
+/* Catégories d'effets : la liste « Tous » commence par les plus utilisés, puis suit les catégories */
+const ECAT=[['Tous',null],
+ ['Populaires',['Bokeh','Lumière ciné','Glitch','VHS','Néon','Une couleur','Aura','Croquis','Miniature','Polaroid','Miroir','Fisheye','Neige','Contour néon']],
+ ['Lumière & flou',['Bokeh','Lumière ciné','Aura','Miniature','Lumière studio','Mise au point']],
+ ['Rétro & glitch',['VHS','Glitch','Polaroid','Game Boy','Mac 1-bit','Terminal','Anaglyphe 3D']],
+ ['Artistique',['Croquis','Trame BD','Néon','Risographie','Cyanotype','Puzzle','Typo']],
+ ['Couleur',['Une couleur','Infrarouge','Caméra thermique']],
+ ['Déformation',['Miroir','Kaléidoscope','Fisheye','Petite planète','Tourbillon','Ondes','Prisme']],
+ ['Sujet (IA)',['Contour néon','Photo 3D','Vertigo','Désintégration','Traînée','Sortie du cadre','Caricature']],
+ ['Ambiance',['Neige','Pluie','Confettis','Pétales',"Reflet dans l'eau",'Cinémagraphe']]];
+const EOR=ordOf(EF,['Aucun',...new Set([...ECAT[1][1],...ECAT.slice(2).flatMap(c=>c[1])])]);
 const bil=(s,w,h,x,y,d,i)=>{x=x<0?0:x>w-1.001?w-1.001:x;y=y<0?0:y>h-1.001?h-1.001:y;const x0=x|0,y0=y|0,fx=x-x0,fy=y-y0,a=(y0*w+x0)*4,b=a+4,c=a+w*4,e=c+4;
  for(let k=0;k<3;k++)d[i+k]=(s[a+k]*(1-fx)+s[b+k]*fx)*(1-fy)+(s[c+k]*(1-fx)+s[e+k]*fx)*fy};
 
@@ -944,7 +970,8 @@ const runFx=(e,s,w,h,t,k,z)=>{const d=new Uint8ClampedArray(s.length);EF[e][1](s
 function fxMix(img,w,h,o){const s=img.data,m=o.mask,a=o.ek/100,a2=(o.ek2==null?o.ek:o.ek2)/100,useB=m&&o.e2;
  if(!o.e&&!useB)return;
  const pa=o.e&&EF[o.e][3],pb=useB&&EF[o.e2][3],A=o.e?(o.A||runFx(o.e,s,w,h,o.t,pa?a:1,m)):null,B=useB?(o.B||runFx(o.e2,s,w,h,o.t,pb?a2:1,m)):null,aa=pa?1:a,ab=pb?1:a2;
- for(let i=0,j=0;i<s.length;i+=4,j++){const ma=m?m[j]/255:1,ta=A?aa*ma:0,tb=B?ab*(1-ma):0;
+ const ga=o.e&&EF[o.e][5],gb=useB&&EF[o.e2][5];
+ for(let i=0,j=0;i<s.length;i+=4,j++){const ma=m?m[j]/255:1,ta=A?aa*(ga?1:ma):0,tb=B?ab*(gb?1:1-ma):0;
   for(let c=0;c<3;c++){const v=s[i+c];s[i+c]=v+(A?(A[i+c]-v)*ta:0)+(B?(B[i+c]-v)*tb:0)}}}
 
 /* Couleurs, ambiance du modèle et netteté (sans les effets) */
@@ -1644,7 +1671,7 @@ async function thumbs(){const tok=++thTok;await new Promise(r=>requestAnimationF
 async function fxThumbs(){if(!thumbBase)return;const tok=++fxTok,tb=thumbBase,T=tb.width,c=mk(T,T),x=c.getContext('2d'),b=new ImageData(T,T);
  proc(tb,b,T,T,params(st));if(st.ref)transfer(b.data,st.ref,st.rk/100);const o=new ImageData(T,T),u=[];
  for(let i=0;i<EF.length;i++){o.data.set(i?runFx(i,b.data,T,T):b.data);for(let j=3;j<o.data.length;j+=4)o.data[j]=255;x.putImageData(o,0,0);u.push(c.toDataURL('image/jpeg',.8));if(i%6===5){await idle();if(tok!==fxTok)return}}
- $('fxstrip').innerHTML=EOR.map(i=>item(i,EF[i][0],u[i],i===st[slot()])).join('')}
+ $('fxstrip').innerHTML=EOR.map(i=>item(i,EF[i][0],u[i],i===st[slot()])).join('');applyFxCat()}
 const fxThumbsLater=()=>{clearTimeout(fxThumbT);fxThumbT=setTimeout(fxThumbs,350)};
 
 /* ---------- État et historique ---------- */
@@ -1812,6 +1839,8 @@ function fxTip(){const cv=st[slot()],n=cv?EF[cv][0]:'',el=$('fxtip');let html=''
   if(q==='sub'&&!segReady())html=SEG.busy?'<span>Détection du sujet…</span>':'<span>Cet effet repère ton sujet (détourage IA).</span><button class="btn" data-seg="1">✨ Détecter le sujet</button>';
   else if(q==='dep'&&!depReady())html=DEP.busy?'<span>Calcul de la profondeur…</span>':'<span>Cet effet devine la distance de chaque point (moteur gratuit, une fois).</span><button class="btn" data-dep="1">✨ Activer la profondeur</button>';
   else if(n==='Cinémagraphe')html='<span>Peins la zone à faire bouger (eau, ciel, cheveux), le reste reste figé.'+an+'</span><button class="btn" data-paint="1">Peindre la zone</button>';
+  else if(n==='Aura')html='<span>Couleur du halo autour du sujet :</span><div class="sw mini" id="aurasw">'+BGC.map(c=>`<button data-ac="${c}" aria-pressed="${c===(st.ac||'#ffd23f')}" aria-label="${c}" style="background:${c}"></button>`).join('')+'</div>';
+  else if(n==='Une couleur')html='<span>Couleur gardée, le reste passe en noir et blanc :</span><div class="chips" id="huech">'+BGHUE.map(([h],i)=>`<button class="chip" role="radio" data-ah="${i}" aria-pressed="${i===(st.ah??0)}">${h}</button>`).join('')+'</div>';
   else if(n==='Typo')html='<span>Texte :</span><input class="txt" id="fxword" maxlength="24" placeholder="NVZ FILTRES" style="flex:1;min-width:120px">';
   else if(n==='Mise au point')html='<span>La Force choisit ce qui est net : de près (0) à loin (100).</span>';
   else if(n==='Lumière studio')html='<span>La Force fait tourner la lumière autour du sujet.</span>';
@@ -1836,7 +1865,9 @@ async function setTarget(z){
  else if(!ok&&ztarget===z){toast('Détection impossible : peins ton sujet avec le doigt');setPaint(true)}}
 function setPaint(v){paintOn=v;zUI();setTab(tab);if(v&&tab==='effets'){const t=$('tray'),z=$('zbox');t.scrollTop+=z.getBoundingClientRect().top-t.getBoundingClientRect().top-34}}
 $('tgt').addEventListener('click',e=>{const b=e.target.closest('button[data-t]');if(b)setTarget(b.dataset.t)});
-$('fxtip').addEventListener('click',async e=>{if(e.target.closest('button[data-seg]')){SEG.asked=srcId;await segEnsure(true);fxTip();return}if(e.target.closest('button[data-dep]')){DEP.asked=srcId;await depEnsure(true);fxTip();return}
+$('fxtip').addEventListener('click',async e=>{const ac=e.target.closest('button[data-ac]'),ah=e.target.closest('button[data-ah]');
+ if(ac){set(()=>{st.ac=ac.dataset.ac});fxTip();return}if(ah){set(()=>{st.ah=+ah.dataset.ah});fxTip();return}
+ if(e.target.closest('button[data-seg]')){SEG.asked=srcId;await segEnsure(true);fxTip();return}if(e.target.closest('button[data-dep]')){DEP.asked=srcId;await depEnsure(true);fxTip();return}
  if(e.target.closest('button[data-bg]')){const ef=st.e,k=st.ek;zmode='in';ztarget='bg';maskVer++;mcache.clear();set(()=>{st.e2=ef;st.ek2=k;st.e=0});const ok=await subjectToMask();if(ok)flashZone();else{set(()=>{st.e=ef;st.e2=0});ztarget='all';zmode='all';maskVer++;mcache.clear();sync()}return}
  if(e.target.closest('button[data-paint]')){ztarget='sub';zmode='in';maskVer++;mcache.clear();setPaint(true);sync()}});
 $('paint').onclick=()=>setPaint(true);
@@ -1860,13 +1891,17 @@ document.fonts&&document.fonts.load('600 40px Caveat').then(()=>{fontVer++;req()
 let pcat=0;
 $('pcats').innerHTML=PCAT.map((c,i)=>`<button class="chip" role="radio" data-i="${i}" aria-pressed="${i===0}" aria-checked="${i===0}">${c[0]}</button>`).join('');
 function applyCat(){const L=PCAT[pcat][1];radio('pcats',pcat);$('strip').querySelectorAll('button').forEach(b=>{const n=PR[+b.dataset.i][0];b.hidden=!!L&&n!=='Original'&&!L.includes(n)});$('strip').scrollLeft=0}
+let ecat=0;
+$('fxcats').innerHTML=ECAT.map((c,i)=>`<button class="chip" role="radio" data-i="${i}" aria-pressed="${i===0}" aria-checked="${i===0}">${c[0]}</button>`).join('');
+function applyFxCat(){const L=ECAT[ecat][1];radio('fxcats',ecat);$('fxstrip').querySelectorAll('button').forEach(b=>{const n=EF[+b.dataset.i][0];b.hidden=!!L&&n!=='Aucun'&&!L.includes(n)});$('fxstrip').scrollLeft=0}
+$('fxcats').addEventListener('click',e=>{const c=e.target.closest('.chip');if(!c)return;ecat=+c.dataset.i;applyFxCat()});
 $('pcats').addEventListener('click',e=>{const c=e.target.closest('.chip');if(!c)return;pcat=+c.dataset.i;applyCat()});
 /* Choix filtre / effet */
 const NAMES={p:PR.map(p=>p[0]),e:EF.map(f=>f[0])};
 function pick(kind,i,show){const key=kind==='e'?slot():kind;if(st[key]===i)return;set(()=>{st[key]=i;if(kind==='p')st.k=100;else if(key==='e2')st.ek2=100;else st.ek=100});if(show)flash(NAMES[kind][i]);busy(true)}
 for(const el of [$('strip'),$('fxstrip')]){const kind=el.dataset.kind;
  el.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const i=+b.dataset.i;if(i===st[kind==='e'?slot():kind]&&i){(kind==='p'?$('int'):$('ek')).focus({preventScroll:true});return}pick(kind,i,false)})}
-function step(dir){const kind=tab==='effets'?'e':'p',O=kind==='e'?EOR:POR,ix=Math.max(0,O.indexOf(st[kind==='e'?slot():kind]));pick(kind,O[(ix+dir+O.length)%O.length],true)}
+function step(dir){const kind=tab==='effets'?'e':'p',O=kind==='e'?(ECAT[ecat][1]?EOR.filter(i=>!i||ECAT[ecat][1].includes(EF[i][0])):EOR):POR,ix=Math.max(0,O.indexOf(st[kind==='e'?slot():kind]));pick(kind,O[(ix+dir+O.length)%O.length],true)}
 
 /* ---------- Zoom ---------- */
 const Z={z:1,tx:0,ty:0};
@@ -2151,8 +2186,8 @@ const TABS={
  reglages:['Lumière, couleurs et détails, réglés à la main.',['Touche une puce : Luminosité, Contraste, Saturation, Température, Teinte, Fondu, Vignette, Grain, Netteté.','Bouge le curseur : à gauche moins, à droite plus.','« Remettre les réglages à zéro » efface tout.'],'Touche la valeur ou double-tape le curseur pour remettre ce réglage à zéro.'],
  recadrer:['Cadre, redresse, pivote ta photo.',['Choisis un format : Libre, Original, 1:1, 4:5, 9:16, 16:9, 3:2.','Sur la photo, déplace le cadre ou tire ses coins.','Glisse la règle pour redresser l\'horizon.','Pivoter 90°, Miroir, ou Rétablir pour tout annuler.'],'Double-tape la règle pour remettre la photo droite.'],
  retouche:['Efface les défauts, lisse, floute.',['Choisis l\'outil : Correcteur (boutons, poussières, fils, objets, personnes), Lisser (peau), Flouter (visage, plaque, texte), Gomme (retire lissage et flou).','Règle la Taille du pinceau (et la Force du flou pour Flouter).','Correcteur : recouvre entièrement le défaut en débordant un peu, puis relâche.'],'Correcteur intelligent : un moteur d\'IA gratuit (40 Mo, téléchargé une fois) recrée le décor de façon très naturelle, hors connexion. Pour Lisser, Flouter et Gomme : « Sélection magique » sélectionne d\'un toucher toute une zone de même couleur.'],
- effets:['Des effets originaux : Photo 3D, Vertigo, Désintégration, Contour néon, Neige, Confettis, Caricature, Bokeh, VHS…',['Touche un effet (ou glisse sur la photo pour les faire défiler).','Règle la Force.','1. « Où appliquer l\'effet ? » : Toute la photo, Le sujet ou L\'arrière-plan. Le sujet est détecté tout seul.','2. Touche un effet : il va à la cible choisie. Règle sa Force.','Pour un effet sur le sujet ET un autre sur le fond : touche « Le sujet » et choisis un effet, puis touche « L\'arrière-plan » et choisis-en un autre. Chaque cible garde son effet et sa Force.','Le contour ne convient pas ? « Corriger au pinceau » pour ajouter ou retirer des morceaux.'],'Bokeh : floute l\'arrière-plan avec de jolis ronds de lumière. Pour garder ton sujet net, touche « Flouter seulement le fond » (ou choisis « L\'arrière-plan » puis Bokeh). Lumière ciné : éclairage rouge et bleu façon clip. Les effets animés (Photo 3D, Vertigo, Désintégration, Neige, Pluie, Confettis, Pétales, Contour néon, Traînée, Reflet dans l\'eau, Polaroid, Cinémagraphe) bougent quand tu crées un GIF ou une vidéo. Mise au point et Lumière studio utilisent un moteur de profondeur gratuit (environ 27 Mo, téléchargé une fois).'],
- fond:['Retire ou remplace l\'arrière-plan.',['Touche « Retirer l\'arrière-plan » : le sujet est détouré automatiquement.','Choisis le nouveau fond : Transparent, Couleur, Flou, Noir & blanc, Photo, Studio (fond pro avec ombre et reflet), Aura (halo lumineux), Double expo (une photo dans ta silhouette) ou Une couleur (seule la couleur choisie reste).','Un oubli ? « Corriger au pinceau » : Garder ou Retirer. « Bords doux » adoucit le contour.'],'Fond transparent : la photo est enregistrée en PNG, parfaite pour un montage ou un sticker. Le détourage utilise un moteur d\'IA gratuit (environ 55 Mo, téléchargé une fois).'],
+ effets:['Des effets classés par catégorie : Bokeh, Lumière ciné, Glitch, VHS, Aura, Une couleur, Croquis, Miroir, Neige, Photo 3D…',['Choisis une catégorie (Populaires, Lumière & flou, Rétro & glitch…), puis touche un effet. Tu peux aussi glisser sur la photo pour les faire défiler.','Règle la Force.','1. « Où appliquer l\'effet ? » : Toute la photo, Le sujet ou L\'arrière-plan. Le sujet est détecté tout seul.','2. Touche un effet : il va à la cible choisie. Règle sa Force.','Pour un effet sur le sujet ET un autre sur le fond : touche « Le sujet » et choisis un effet, puis touche « L\'arrière-plan » et choisis-en un autre. Chaque cible garde son effet et sa Force.','Le contour ne convient pas ? « Corriger au pinceau » pour ajouter ou retirer des morceaux.'],'Bokeh : floute l\'arrière-plan avec de jolis ronds de lumière. Pour garder ton sujet net, touche « Flouter seulement le fond » (ou choisis « L\'arrière-plan » puis Bokeh). Lumière ciné : éclairage rouge et bleu façon clip. Aura : un halo lumineux autour du sujet (choisis sa couleur). Une couleur : seule la teinte choisie reste en couleur. Les effets animés (Photo 3D, Vertigo, Désintégration, Neige, Pluie, Confettis, Pétales, Contour néon, Traînée, Reflet dans l\'eau, Polaroid, Cinémagraphe) bougent quand tu crées un GIF ou une vidéo. Mise au point et Lumière studio utilisent un moteur de profondeur gratuit (environ 27 Mo, téléchargé une fois).'],
+ fond:['Retire ou remplace l\'arrière-plan.',['Touche « Retirer l\'arrière-plan » : le sujet est détouré automatiquement.','Choisis le nouveau fond : Transparent, Couleur, Flou, Noir & blanc, Photo, Studio (fond pro avec ombre et reflet) ou Double expo (une photo dans ta silhouette).','Un oubli ? « Corriger au pinceau » : Garder ou Retirer. « Bords doux » adoucit le contour.'],'Fond transparent : la photo est enregistrée en PNG, parfaite pour un montage ou un sticker. Le détourage utilise un moteur d\'IA gratuit (environ 55 Mo, téléchargé une fois).'],
  stickers:['Stickers, texte et photos à poser sur ta photo.',['Choisis Stickers, Texte ou Photo en haut.','Texte : écris, touche « Ajouter le texte », puis choisis la police, la couleur et le style. Touche un texte sur la photo pour le modifier.','Photo : choisis une photo à coller, puis son Intégration (Produit, Écran, Incrustation…), l\'Opacité et les Bords fondus. « Détourer » retire son fond.','Déplace un élément du doigt, tire la poignée ↻ pour le tourner et l\'agrandir.','« Derrière le sujet » : le texte ou le sticker passe derrière la personne, comme une couverture de magazine.'],'Écran est idéal pour coller du feu, des étoiles ou des lumières ; Produit pour une texture ou un logo sur fond blanc.'],
  dessin:['Dessine à main levée sur ta photo.',['Choisis l\'outil : Stylo, Surligneur ou Néon.','Choisis la couleur et l\'épaisseur.','Dessine avec le doigt. La Gomme efface un trait en le touchant.','« Dessin derrière le sujet » : ton dessin passe derrière la personne.'],'« Annuler le dernier trait » ou le bouton Annuler du haut pour revenir en arrière.'],
  ambiance:['Copie les couleurs d\'une photo que tu aimes.',['Touche « Choisir un modèle » et prends une photo dont tu aimes les couleurs.','Ses couleurs et sa lumière passent sur ta photo.','Règle la Force, ou « Retirer » le modèle.'],'Marche très bien avec un coucher de soleil, une affiche de film ou une photo de vacances.'],
@@ -2479,7 +2514,7 @@ function bgApply(c,w0,h0,crop,raw){if(!bgOn())return;let m=fgMask(w0,h0,crop,raw
  if(st.e&&EF[st.e][0]==='Caricature'&&CAR&&CAR.w===c.width&&CAR.h===c.height){const W=c.width,H=c.height,src=m.getContext('2d',{willReadFrequently:true}).getImageData(0,0,W,H),o=new ImageData(W,H);caricWarp(src.data,W,H,o.data,CAR,true);const t=mk(W,H);t.getContext('2d').putImageData(o,0,0);m=t}
  const W=c.width,H=c.height,sub=mk(W,H),sx=sub.getContext('2d');sx.drawImage(c,0,0);sx.globalCompositeOperation='destination-in';sx.drawImage(m,0,0);
  const x=c.getContext('2d'),k=st.bg.k;
- if(k===8){bgDouble(c,x,sub,m,W,H);return}if(k===9){bgHue(c,W,H);return}
+ if(k===8){bgDouble(c,x,sub,m,W,H);return}
  x.save();
  if(k===1)x.clearRect(0,0,W,H);
  else if(k===2){x.fillStyle=st.bg.c||'#ffffff';x.fillRect(0,0,W,H)}
@@ -2487,7 +2522,6 @@ function bgApply(c,w0,h0,crop,raw){if(!bgOn())return;let m=fgMask(w0,h0,crop,raw
  else if(k===4){x.filter='grayscale(1)';x.drawImage(c,0,0);x.filter='none'}
  else if(k===5){const p=PIMG[st.bg.id];if(p){x.clearRect(0,0,W,H);cover(x,p.img,W,H)}else{x.fillStyle='#ffffff';x.fillRect(0,0,W,H)}}
  else if(k===6)bgStudio(x,sub,m,W,H);
- else if(k===7)bgAura(x,m,W,H);
  x.restore();x.drawImage(sub,0,0)}
 /* Studio : fond en dégradé avec spot, ombre portée douce et reflet au sol */
 function bgStudio(x,sub,m,W,H){const col=st.bg.c||'#ffffff',M=Math.max(W,H),g=x.createLinearGradient(0,0,0,H);
@@ -2500,12 +2534,6 @@ function bgStudio(x,sub,m,W,H){const col=st.bg.c||'#ffffff',M=Math.max(W,H),g=x.
   const r=mk(W,H),rx=r.getContext('2d');rx.translate(0,2*bot);rx.scale(1,-1);rx.drawImage(sub,0,0);rx.setTransform(1,0,0,1,0,0);
   const fg=rx.createLinearGradient(0,bot,0,Math.min(H,bot+(H-bot)*.9+1));fg.addColorStop(0,'rgba(0,0,0,.32)');fg.addColorStop(1,'rgba(0,0,0,0)');
   rx.globalCompositeOperation='destination-in';rx.fillStyle=fg;rx.fillRect(0,0,W,H);x.drawImage(r,0,0)}}
-/* Aura : halo lumineux de la couleur choisie derrière le sujet, fond d'origine un peu assombri */
-function bgAura(x,m,W,H){const col=st.bg.c&&st.bg.c!=='#ffffff'?st.bg.c:'#ffd23f',M=Math.max(W,H);
- x.fillStyle='rgba(0,0,0,.28)';x.fillRect(0,0,W,H);
- const a=mk(W,H),ax=a.getContext('2d');ax.drawImage(m,0,0);ax.globalCompositeOperation='source-in';ax.fillStyle=col;ax.fillRect(0,0,W,H);
- x.globalCompositeOperation='lighter';for(const [r,al] of [[M/14,.9],[M/32,.85],[M/90,.9]]){x.globalAlpha=al;x.filter=`blur(${r.toFixed(1)}px)`;x.drawImage(a,0,0)}
- x.filter='none';x.globalAlpha=1;x.globalCompositeOperation='source-over'}
 /* Double exposition : la photo choisie apparaît dans la silhouette, fond clair */
 function bgDouble(c,x,sub,m,W,H){const p=PIMG[st.bg.id],BG='#f2efe9';
  const d=mk(W,H),dx=d.getContext('2d');dx.filter='grayscale(1) contrast(1.25) brightness(1.05)';dx.drawImage(sub,0,0);dx.filter='none';
@@ -2514,20 +2542,13 @@ function bgDouble(c,x,sub,m,W,H){const p=PIMG[st.bg.id],BG='#f2efe9';
  x.save();x.globalCompositeOperation='source-over';x.fillStyle=BG;x.fillRect(0,0,W,H);
  if(p){x.globalAlpha=.12;cover(x,p.img,W,H);x.globalAlpha=1}
  x.drawImage(d,0,0);x.restore()}
-/* Une couleur : seule la teinte choisie reste en couleur, tout le reste passe en noir et blanc */
-function bgHue(c,W,H){const x=c.getContext('2d',{willReadFrequently:true}),im=x.getImageData(0,0,W,H),d=im.data,hu=(BGHUE[st.bg.hu??0]||BGHUE[0])[1];
- for(let i=0;i<d.length;i+=4){const r=d[i],g=d[i+1],b=d[i+2],mx=Math.max(r,g,b),mn=Math.min(r,g,b),L=.299*r+.587*g+.114*b,ch=mx-mn;let keep=0;
-  if(ch>18){let h;if(mx===r)h=((g-b)/ch)%6;else if(mx===g)h=(b-r)/ch+2;else h=(r-g)/ch+4;h*=60;if(h<0)h+=360;let dh=Math.abs(h-hu);if(dh>180)dh=360-dh;
-   keep=Math.max(0,Math.min(1,(34-dh)/14))*Math.min(1,(ch-18)/40)}
-  d[i]=L+(r-L)*keep;d[i+1]=L+(g-L)*keep;d[i+2]=L+(b-L)*keep}
- x.putImageData(im,0,0)}
 /* masque du sujet (ou de l'arrière-plan) à la taille des masques de retouche */
 function segMaskFor(inv){if(!segReady())return null;if(!inv)return SEG.a;if(!SEG.inv){const t=mk(SEG.a.width,SEG.a.height),x=t.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,t.width,t.height);x.globalCompositeOperation='destination-out';x.drawImage(SEG.a,0,0);SEG.inv=t}return SEG.inv}
 /* damier sous les zones transparentes */
 let chk=null;function checker(x,W,H){if(!chk){const c=mk(32,32),cx=c.getContext('2d');cx.fillStyle='#d9d9d9';cx.fillRect(0,0,32,32);cx.fillStyle='#ffffff';cx.fillRect(0,0,16,16);cx.fillRect(16,16,16,16);chk=c}
  const s=Math.max(1,Math.round(Math.max(W,H)/600));x.save();x.scale(s,s);x.fillStyle=x.createPattern(chk,'repeat');x.fillRect(0,0,W/s,H/s);x.restore()}
 /* ---------- Panneau Fond ---------- */
-const BGK=[['Original',0],['Transparent',1],['Couleur',2],['Flou',3],['Noir & blanc',4],['Photo',5],['Studio',6],['Aura',7],['Double expo',8],['Une couleur',9]];
+const BGK=[['Original',0],['Transparent',1],['Couleur',2],['Flou',3],['Noir & blanc',4],['Photo',5],['Studio',6],['Double expo',8]];
 const BGHUE=[['Rouge',0],['Orange',28],['Jaune',52],['Vert',120],['Turquoise',180],['Bleu',220],['Violet',275],['Rose',325]];
 const hexRgb=h=>{h=(h||'#ffffff').replace('#','');return[0,2,4].map(i=>parseInt(h.substr(i,2),16))};
 const rgbMix=(a,b,t)=>'rgb('+hexRgb(a).map((v,i)=>Math.round(v+(hexRgb(b)[i]-v)*t)).join(',')+')';
@@ -2538,9 +2559,7 @@ const BGC=['#ffffff','#f3ede4','#111111','#7a7a7a','#ff7a59','#ffd23f','#4cd97b'
 $('bgchips').innerHTML=BGK.map(([n,k])=>`<button class="chip" role="radio" data-k="${k}" aria-pressed="false">${n}</button>`).join('');
 $('bgsw').innerHTML=BGC.map(c=>`<button data-c="${c}" aria-pressed="false" aria-label="${c}" style="background:${c}"></button>`).join('');
 function bgUI(){const b=st.bg||{k:0};document.querySelectorAll('#bgchips .chip').forEach(e=>e.setAttribute('aria-pressed',+e.dataset.k===b.k));
- $('bgsw').hidden=![2,6,7].includes(b.k);$('bgbc').hidden=b.k!==3;$('bgph').hidden=![5,8].includes(b.k);$('bghue').hidden=b.k!==9;
- document.querySelectorAll('#bghue .chip').forEach(e=>e.setAttribute('aria-pressed',+e.dataset.h===(b.hu??0)));
- document.querySelectorAll('#bgsw button').forEach(e=>e.setAttribute('aria-pressed',e.dataset.c===b.c));
+ $('bgsw').hidden=![2,6].includes(b.k);$('bgbc').hidden=b.k!==3;$('bgph').hidden=![5,8].includes(b.k); document.querySelectorAll('#bgsw button').forEach(e=>e.setAttribute('aria-pressed',e.dataset.c===b.c));
  $('bgb').value=b.b??50;$('bgbo').textContent=b.b??50;fillPct($('bgb'));$('bge').value=b.e??0;$('bgeo').textContent=b.e??0;fillPct($('bge'));
  $('fixbox').hidden=!fixOn;$('fixgo').hidden=fixOn;$('fKeep').setAttribute('aria-pressed',fixKeep);$('fDel').setAttribute('aria-pressed',!fixKeep);$('fixReset').disabled=!fixHas;segUI()}
 $('hqseg').addEventListener('click',async e=>{const b=e.target.closest('button');if(!b||SEG.busy||(b.dataset.hq==='1')===hqOn())return;
@@ -2549,11 +2568,9 @@ $('hqseg').addEventListener('click',async e=>{const b=e.target.closest('button')
  /* un détourage existe déjà : on le refait avec l'autre moteur, et on garde l'ancien si ça échoue */
  SEG.id=-1;const ok=await segEnsure(true);if(!ok){aiSetPref('nvz-hqon',before||'0');SEG.id=oldId;fgVer++;fgc.clear()}segUI();req()});
 $('bgGo').onclick=async()=>{const ok=await segEnsure(true);if(!ok)return;set(()=>{st.bg=Object.assign({},st.bg,{k:st.bg&&st.bg.k>0?st.bg.k:1})});note('');toast('Arrière-plan retiré : choisis le nouveau fond');bgUI()};
-$('bghue').innerHTML=BGHUE.map(([n],i)=>`<button class="chip" role="radio" data-h="${i}" aria-pressed="false">${n}</button>`).join('');
-$('bghue').addEventListener('click',e=>{const b=e.target.closest('.chip');if(b)set(()=>{st.bg=Object.assign({},st.bg,{hu:+b.dataset.h,k:9})})});
 let bgWant=5;
 $('bgchips').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;const k=+b.dataset.k;if((k===5||k===8)&&!PIMG[st.bg.id]){bgWant=k;$('bgin').click();return}set(()=>{st.bg=Object.assign({},st.bg,{k})});if(!k&&fixOn){fixOn=false;setTab(tab)}});
-$('bgsw').addEventListener('click',e=>{const b=e.target.closest('button');if(b)set(()=>{st.bg=Object.assign({},st.bg,{c:b.dataset.c,k:[6,7].includes(st.bg.k)?st.bg.k:2})})});
+$('bgsw').addEventListener('click',e=>{const b=e.target.closest('button');if(b)set(()=>{st.bg=Object.assign({},st.bg,{c:b.dataset.c,k:st.bg.k===6?6:2})})});
 bindRange('bgb',()=>st.bg.b??50,v=>{st.bg=Object.assign({},st.bg,{b:v})},{oid:'bgbo',reset:50});
 bindRange('bge',()=>st.bg.e??0,v=>{st.bg=Object.assign({},st.bg,{e:v})},{oid:'bgeo',reset:0});
 $('bgpick').onclick=()=>{bgWant=st.bg.k===8?8:5;$('bgin').click()};
