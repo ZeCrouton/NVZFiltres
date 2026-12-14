@@ -1055,6 +1055,12 @@ const ECAT=[['Tous',null],
  ['Déformation',['Miroir','Kaléidoscope','Fisheye','Petite planète','Tourbillon','Ondes','Prisme']],
  ['Sujet (IA)',['Contour néon','Photo 3D','Vertigo','Désintégration','Traînée','Sortie du cadre','Caricature']],
  ['Ambiance',['Neige','Pluie','Confettis','Pétales',"Reflet dans l'eau",'Cinémagraphe']]];
+/* Où chaque effet a du sens : a = toute la photo, s = le sujet, b = l'arrière-plan (par défaut : partout) */
+const EFT={};
+for(const n of ['Polaroid','Miroir','Kaléidoscope','Tourbillon','Fisheye','Petite planète','Reflet dans l\'eau','Cinémagraphe','Miniature','Photo 3D','Vertigo','Mise au point','Lumière studio'])EFT[n]='a';
+for(const n of ['Aura','Contour néon','Désintégration','Traînée','Sortie du cadre','Caricature'])EFT[n]='as';
+for(const n of ['Bokeh','Neige','Pluie','Confettis','Pétales'])EFT[n]='ab';
+const okFx=(i,z)=>!i||(EFT[EF[i][0]]||'asb').includes(z==='all'?'a':z==='bg'?'b':'s');
 const EOR=ordOf(EF,['Aucun',...new Set([...ECAT[1][1],...ECAT.slice(2).flatMap(c=>c[1])])]);
 const bil=(s,w,h,x,y,d,i)=>{x=x<0?0:x>w-1.001?w-1.001:x;y=y<0?0:y>h-1.001?h-1.001:y;const x0=x|0,y0=y|0,fx=x-x0,fy=y-y0,a=(y0*w+x0)*4,b=a+4,c=a+w*4,e=c+4;
  for(let k=0;k<3;k++)d[i+k]=(s[a+k]*(1-fx)+s[b+k]*fx)*(1-fy)+(s[c+k]*(1-fx)+s[e+k]*fx)*fy};
@@ -1955,9 +1961,10 @@ function zoneFlash(b){const f=zFlash;if(!f)return;if(!f.t){f.t=Date.now()+1400;s
  const t=mk(W,H),x=t.getContext('2d');x.fillStyle=accent();x.fillRect(0,0,W,H);x.globalCompositeOperation='destination-in';x.drawImage(al,0,0);
  vctx.save();vctx.globalAlpha=.5;vctx.drawImage(t,0,0);vctx.restore()}
 const flashZone=()=>{zFlash={bg:ztarget==='bg',t:0};req()};
+function fixFx(){const k=slot();if(st[k]&&!okFx(st[k],ztarget)){const n=EF[st[k]][0];set(()=>{st[k]=0});toast(n+' : pas adapté à cette zone, retiré')}}
 async function setTarget(z){
- if(z==='all'){ztarget='all';zmode='all';maskVer++;mcache.clear();if(paintOn)setPaint(false);sync();return}
- ztarget=z;zmode='in';maskVer++;mcache.clear();sync();
+ if(z==='all'){ztarget='all';zmode='all';maskVer++;mcache.clear();if(paintOn)setPaint(false);fixFx();sync();return}
+ ztarget=z;zmode='in';maskVer++;mcache.clear();fixFx();sync();
  if(maskHas){flashZone();return}
  const ok=await subjectToMask();
  if(ok&&ztarget===z){flashZone()}
@@ -2161,7 +2168,7 @@ $('pcats').innerHTML=PCAT.map((c,i)=>`<button class="chip" role="radio" data-i="
 function applyCat(){const L=PCAT[pcat][1];radio('pcats',pcat);$('strip').querySelectorAll('button').forEach(b=>{const n=PR[+b.dataset.i][0];b.hidden=!!L&&n!=='Original'&&!L.includes(n)});$('strip').scrollLeft=0}
 let ecat=0;
 $('fxcats').innerHTML=ECAT.map((c,i)=>`<button class="chip" role="radio" data-i="${i}" aria-pressed="${i===0}" aria-checked="${i===0}">${c[0]}</button>`).join('');
-function applyFxCat(){const L=ECAT[ecat][1];radio('fxcats',ecat);$('fxstrip').querySelectorAll('button').forEach(b=>{const n=EF[+b.dataset.i][0];b.hidden=!!L&&n!=='Aucun'&&!L.includes(n)});$('fxstrip').scrollLeft=0}
+function applyFxCat(){const L=ECAT[ecat][1];radio('fxcats',ecat);$('fxstrip').querySelectorAll('button').forEach(b=>{const n=EF[+b.dataset.i][0];b.hidden=(!!L&&n!=='Aucun'&&!L.includes(n))||!okFx(+b.dataset.i,ztarget)});$('fxstrip').scrollLeft=0}
 $('fxcats').addEventListener('click',e=>{const c=e.target.closest('.chip');if(!c)return;ecat=+c.dataset.i;applyFxCat()});
 $('pcats').addEventListener('click',e=>{const c=e.target.closest('.chip');if(!c)return;pcat=+c.dataset.i;applyCat()});
 /* Choix filtre / effet */
@@ -2169,7 +2176,7 @@ const NAMES={p:PR.map(p=>p[0]),e:EF.map(f=>f[0])};
 function pick(kind,i,show){const key=kind==='e'?slot():kind;if(st[key]===i)return;set(()=>{st[key]=i;if(kind==='p')st.k=100;else if(key==='e2')st.ek2=100;else st.ek=100});if(show)flash(NAMES[kind][i]);busy(true)}
 for(const el of [$('strip'),$('fxstrip')]){const kind=el.dataset.kind;
  el.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const i=+b.dataset.i;if(i===st[kind==='e'?slot():kind]&&i){(kind==='p'?$('int'):$('ek')).focus({preventScroll:true});return}pick(kind,i,false)})}
-function step(dir){const kind=tab==='effets'?'e':'p',O=kind==='e'?(ECAT[ecat][1]?EOR.filter(i=>!i||ECAT[ecat][1].includes(EF[i][0])):EOR):POR,ix=Math.max(0,O.indexOf(st[kind==='e'?slot():kind]));pick(kind,O[(ix+dir+O.length)%O.length],true)}
+function step(dir){const kind=tab==='effets'?'e':'p',O=kind==='e'?(ECAT[ecat][1]?EOR.filter(i=>!i||ECAT[ecat][1].includes(EF[i][0])):EOR).filter(i=>okFx(i,ztarget)):POR,ix=Math.max(0,O.indexOf(st[kind==='e'?slot():kind]));pick(kind,O[(ix+dir+O.length)%O.length],true)}
 
 /* ---------- Zoom ---------- */
 const Z={z:1,tx:0,ty:0};
