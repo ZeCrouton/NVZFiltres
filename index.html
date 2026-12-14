@@ -2016,7 +2016,7 @@ async function open3D(){
  on(c,'pointerleave',e=>{if(!V3.gy&&e.pointerType==='mouse'){V3.tgt=[0,0]}});
  on(window,'resize',()=>v3Size());
  on(window,'orientationchange',()=>{V3.ref=null;setTimeout(v3Size,250)});
- on(document,'keydown',e=>{if(!V3.on)return;if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();v3Close()}else if(e.key.startsWith('Arrow')){e.stopImmediatePropagation()}},true);
+ on(document,'keydown',e=>{if(!V3.on||dlg.open)return;if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();v3Close()}else if(e.key.startsWith('Arrow')){e.stopImmediatePropagation()}},true);
  on(c,'webglcontextlost',e=>{e.preventDefault();toast('L\'affichage 3D a été interrompu');v3Close()});
  on(document,'visibilitychange',()=>{V3.ref=null});
  $('v3x').onclick=$('v3ok').onclick=v3Close;
@@ -2083,13 +2083,31 @@ else Promise.all([load(IMG),load(DEP)]).then(function(im){
    setTimeout(function(){if(!gy){mode="auto";hn.textContent=ok?(window.isSecureContext?"Pas de gyroscope : glisse le doigt sur la photo":"Gyroscope bloqué : ouvre cette page en https. Glisse le doigt sur la photo"):"Gyroscope refusé : glisse le doigt sur la photo"}},900)})}
 }).catch(function(){go.textContent="Image illisible"});
 <\/script></body></html>`;
+/* Fenêtre qui explique quoi faire du fichier 3D (où il va, comment l'ouvrir, comment le partager) */
+function v3ExportDialog(blob,fn){
+ const canShare=!!NA||!!(navigator.canShare&&navigator.canShare({files:[new File([blob],fn,{type:'text/html'})]})),mo=(blob.size/1048576).toFixed(1),where=NA?'dans les Téléchargements de ton téléphone (appli « Fichiers »)':'dans le dossier Téléchargements de ton appareil';
+ openDlg('Ta photo 3D est prête','');
+ const d=document.createElement('div');d.style.cssText='text-align:left;font-size:var(--fs-s);line-height:1.5;margin:0 0 12px';
+ d.innerHTML='<p style="margin:0 0 8px"><b>'+fn.replace(/[<>&]/g,'')+'</b> · '+mo+' Mo</p>'+
+  '<p style="margin:0 0 8px;color:var(--mute)">C\'est une page web, pas une image : elle n\'apparaît pas dans ta galerie photos.</p>'+
+  '<ol style="margin:0 0 8px;padding-left:20px"><li>'+(canShare?'<b>Partage-la</b> avec le bouton ci-dessous':'<b>Enregistre-la</b> avec le bouton ci-dessous, puis envoie-la')+' (à un ami, ou à toi-même par message, mail ou cloud).</li>'+
+  '<li><b>Ouvre-la</b> avec un navigateur (Chrome, Safari) : touche le fichier, puis « Ouvrir avec le navigateur ».</li>'+
+  '<li>Touche <b>« Activer la 3D »</b>, puis incline le téléphone.</li></ol>'+
+  '<p style="margin:0;color:var(--mute)">Avec « Enregistrer », tu la retrouves '+where+'. Sur iPhone, le gyroscope ne marche que si la page est hébergée en https ; sinon la photo se déplace au doigt.</p>';
+ $('dmedia').append(d);
+ const list=[];
+ if(canShare)
+  list.push({label:'Partager',primary:true,fn:async()=>{try{if(NA){await nativeSend(blob,fn,'share')}else await navigator.share({files:[new File([blob],fn,{type:'text/html'})],title:'Photo 3D'})}catch(err){if(!(err&&err.name==='AbortError'))toast('Partage impossible : utilise « Enregistrer »')}}});
+ list.push({label:'Enregistrer',primary:!list.length,fn:async()=>{const ok=await saveBlob(blob,fn);
+  $('msg').textContent=ok?'✔ Enregistré : '+fn+'. Cherche-le '+where+'. Si tu ne le trouves pas, utilise « Partager ».':'Enregistrement impossible ici : ouvre l\'app dans un navigateur, ou utilise « Partager ».'}});
+ list.push(closeBtn);btns(list)}
 async function v3Export(){const cp=V3.cap;if(!cp)return;const bt=$('v3ex');bt.disabled=true;busyHold++;busy(true,'Création du fichier 3D…');
  try{const imgB=await toBlob(cp.tex,'image/jpeg',.9),dc=mk(cp.w,cp.h),dx=dc.getContext('2d'),id=dx.createImageData(cp.w,cp.h);
   for(let j=0,i=0;j<cp.dep.length;j++,i+=4){id.data[i]=id.data[i+1]=id.data[i+2]=cp.dep[j];id.data[i+3]=255}dx.putImageData(id,0,0);
   const depB=await toBlob(dc,'image/jpeg',.92),url=x=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=rej;r.readAsDataURL(x)}),[iu,du]=await Promise.all([url(imgB),url(depB)]);
   const html=V3PAGE.replace('__IMG__',()=>iu).replace('__DEP__',()=>du).replace('__W__',()=>String(cp.w)).replace('__H__',()=>String(cp.h)).replace('__DF__',()=>cp.Df.toFixed(4)).replace('__AMP__',()=>V3.amp.toFixed(4)),
    blob=new Blob([html],{type:'text/html'}),fn=(slug(name)||'photo')+'-3D.html';
-  const ok=await saveBlob(blob,fn);if(ok)toast('Photo 3D enregistrée : ouvre le fichier dans un navigateur, sur ton téléphone')}
+  v3ExportDialog(blob,fn)}
  catch(err){toast('Export de la photo 3D impossible')}
  busyHold--;busy(false);bt.disabled=false}
 $('paint').onclick=()=>setPaint(true);
@@ -2271,7 +2289,7 @@ const toBlob=(c,type='image/jpeg',q=.92)=>new Promise((res,rej)=>c.toBlob(b=>b?r
 function b64chunks(b,cb){return new Promise((res,rej)=>{const CH=393216;let off=0;const next=()=>{if(off>=b.size){res();return}const fr=new FileReader();fr.onload=()=>{const u=new Uint8Array(fr.result);let bin='';for(let i=0;i<u.length;i+=8192)bin+=String.fromCharCode.apply(null,u.subarray(i,i+8192));cb(btoa(bin));off+=CH;next()};fr.onerror=rej;fr.readAsArrayBuffer(b.slice(off,off+CH))};next()})}
 async function nativeSend(b,fn,how){NA.begin(fn,b.type||'application/octet-stream');await b64chunks(b,c=>NA.append(c));const r=how==='share'?NA.share():NA.save();
  if(r==='perm'){toast('Autorise l\'accès aux photos puis réessaie');return false}if(!r){toast('Enregistrement impossible');return false}
- if(how!=='share')toast('Enregistré dans la galerie : '+fn);return true}
+ if(how!=='share')toast((/^(image|video)\//.test(b.type||'')?'Enregistré dans la galerie : ':'Enregistré : ')+fn);return true}
 async function saveBlob(b,fn){
  if(NA){try{return await nativeSend(b,fn,'save')}catch(err){toast('Enregistrement impossible');return false}}
  if(dl){try{await dl.save({filename:fn,data:b});toast('Enregistré : '+fn);return true}catch(err){return !!(err&&err.code==='declined')}}
