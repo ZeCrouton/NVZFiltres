@@ -849,6 +849,29 @@ function minFill(Z,w,h){const lv=[Z];let W=w,H=h;
  for(let l=lv.length-2;l>=0;l--){const C=lv[l],P=lv[l+1],Wl=Math.ceil(w/(1<<l)),Hl=Math.ceil(h/(1<<l)),W2=(Wl+1)>>1;
   for(let y=0;y<Hl;y++)for(let x=0;x<Wl;x++){const i=y*Wl+x;if(C[i]<0){const v=P[(y>>1)*W2+(x>>1)];C[i]=v<0?0:v}}}
  return Z}
+/* ---------- Calques propres (fond reconstruit derrière le sujet) ---------- */
+function mmFilt(A,w,h,r,mx){const T=new Float32Array(w*h),O=new Float32Array(w*h),I=mx?-1e9:1e9;
+ for(let y=0;y<h;y++){const o=y*w;for(let x=0;x<w;x++){let m=I;const a=x-r<0?0:x-r,b=x+r>=w?w-1:x+r;for(let i=a;i<=b;i++){const v=A[o+i];if(mx?v>m:v<m)m=v}T[o+x]=m}}
+ for(let y=0;y<h;y++){const a=y-r<0?0:y-r,b=y+r>=h?h-1:y+r;for(let x=0;x<w;x++){let m=I;for(let i=a;i<=b;i++){const v=T[i*w+x];if(mx?v>m:v<m)m=v}O[y*w+x]=m}}
+ return O}
+/* contours de profondeur nets (marche d'escalier au lieu d'une rampe) : plus d'étirement « élastique » le long des bords */
+function snapDepth(D,w,h){const mn=mmFilt(D,w,h,2,false),mx=mmFilt(D,w,h,2,true);for(let j=0;j<D.length;j++){const a=mn[j],b=mx[j];if(b-a>.05)D[j]=D[j]-a<b-D[j]?a:b}}
+/* « pull-push » : remplit les zones inconnues avec les couleurs connues les plus proches (doux, sans traînées) */
+function fillPP(P,Mk,W,H){const lv=[{P:P.map(a=>a.slice()),w:Mk.slice(),W,H}];
+ while(lv[lv.length-1].W>1||lv[lv.length-1].H>1){const c=lv[lv.length-1],W2=(c.W+1)>>1,H2=(c.H+1)>>1,q2=W2*H2,n={P:[0,1,2].map(()=>new Float32Array(q2)),w:new Float32Array(q2),W:W2,H:H2};
+  for(let y=0;y<c.H;y++)for(let x=0;x<c.W;x++){const i=y*c.W+x,q=(y>>1)*W2+(x>>1),t=c.w[i];if(t>0){n.w[q]+=t;for(let k=0;k<3;k++)n.P[k][q]+=c.P[k][i]*t}}
+  for(let q=0;q<q2;q++){const t=n.w[q];if(t>0){for(let k=0;k<3;k++)n.P[k][q]/=t;n.w[q]=t>1?1:t}}
+  lv.push(n)}
+ for(let l=lv.length-2;l>=0;l--){const c=lv[l],n=lv[l+1];
+  for(let y=0;y<c.H;y++)for(let x=0;x<c.W;x++){const i=y*c.W+x,t=c.w[i];if(t>=1)continue;const u=(x-.5)/2,v=(y-.5)/2;
+   for(let k=0;k<3;k++)c.P[k][i]=c.P[k][i]*t+bf(n.P[k],n.W,n.H,u,v)*(1-t);c.w[i]=1}}
+ return lv[0].P}
+/* fond reconstruit à basse résolution : le sujet (et ce qui est nettement plus près que son voisinage) est effacé puis le fond est prolongé */
+function buildLayers(s,w,h,D,A){const M=Math.max(w,h),f=Math.max(1,Math.ceil(M/360)),[rgb,W,H]=smallRGB(s,w,h,f),Dl=down(D,w,h,f)[0],R=Math.max(2,Math.round(M*.045/f)),Dm=mmFilt(Dl,W,H,R,false),F=new Float32Array(W*H);
+ let nf=0;for(let y=0,j=0;y<H;y++)for(let x=0;x<W;x++,j++){let g=Dl[j]-Dm[j]>.07;if(A&&!g)g=A[Math.min(h-1,y*f+(f>>1))*w+Math.min(w-1,x*f+(f>>1))]>.35;F[j]=g?1:0;nf+=F[j]}
+ if(!nf||nf>.85*W*H)return null;
+ const Fd=mmFilt(F,W,H,1,true),Mk=new Float32Array(W*H);for(let j=0;j<Mk.length;j++)Mk[j]=1-Fd[j];
+ return{f,W,H,fg:Fd,bg:fillPP(rgb,Mk,W,H)}}
 function scene(s,w,h){
  let hs=0;{const n=s.length>>2,stp=Math.max(1,(n/64)|0);for(let j=0;j<n;j+=stp){const i=j*4;hs=(hs*31+s[i]+s[i+1]*3+s[i+2]*7)|0}}
  const key=[w,h,srcId,fgVer,depVer,segReady()?1:0,depReady()?1:0,hs,JSON.stringify(st.geo)].join('|');
@@ -860,33 +883,32 @@ function scene(s,w,h){
  /* profondeur recalée sur les contours de la photo : fini les halos et les visages qui « fondent » */
  {const f=Math.max(1,Math.ceil(M/800)),[rgb,W,H]=smallRGB(s,w,h,f),p=down(D,w,h,f)[0];for(let j=0;j<p.length;j++)p[j]=.05+.9*p[j];
   const g=guidedAlpha(rgb,p,W,H,Math.max(2,Math.round(W/110)),3e-4),u=up(g,W,H,w,h);for(let j=0;j<n;j++){const v=u[j];D[j]=v<0?0:v>1?1:v}}
+ snapDepth(D,w,h);
  /* plan net (profondeur du sujet) et centre du sujet */
  let Df=.7,cx=w/2,cy=h/2;
  {const sm=[],ex=Math.max(1,(w/40)|0),ey=Math.max(1,(h/40)|0);
   for(let y=(h*.28)|0;y<h*.78;y+=ey)for(let x=(w*.34)|0;x<w*.66;x+=ex)sm.push(D[y*w+x]);sm.sort((a,b)=>a-b);if(sm.length)Df=sm[Math.floor(sm.length*.6)];
   let sx=0,sy=0,sa=0;for(let y=0;y<h;y+=3)for(let x=0;x<w;x+=3){const j=y*w+x,a=Asg?Asg[j]:(Math.abs(D[j]-Df)<.12?1:0);if(a>.5){sx+=x;sy+=y;sa++}}
   if(sa){cx=sx/sa;cy=sy/sa}}
- SCN={key,D,Df,cx,cy};return SCN}
+ SCN={key,D,Df,cx,cy,L:buildLayers(s,w,h,D,Asg)};return SCN}
 /* reprojection : SC/OX/OY (par niveau de profondeur) donnent la nouvelle position ; la direction (ux,uy) sert à prolonger le fond */
 function reproject(s,w,h,d,S,SC,OX,OY,Cx,Cy,radial,ux,uy,maxLen,bk){
- const n=w*h,D=S.D,Z=new Float32Array(n).fill(-1);
+ const n=w*h,D=S.D,L=S.L,Z=new Float32Array(n).fill(-1),SX=new Float32Array(n),SY=new Float32Array(n);
  for(let y=0,j=0;y<h;y++)for(let x=0;x<w;x++,j++){const v=D[j],k=(v*255+.5)|0,X=Math.round(Cx+(x-Cx)*SC[k]+OX[k]),Y=Math.round(Cy+(y-Cy)*SC[k]+OY[k]);
   if(X<0||Y<0||X>=w||Y>=h)continue;const q=Y*w+X;if(v>Z[q])Z[q]=v}
  minFill(Z,w,h);
- const val=new Uint8Array(n),tol=.08;
- for(let y=0,j=0,i=0;y<h;y++)for(let x=0;x<w;x++,j++,i+=4){const zp=Z[j],k=(zp*255+.5)|0,sx=Cx+(x-Cx-OX[k])/SC[k],sy=Cy+(y-Cy-OY[k])/SC[k];
-  val[j]=Math.abs(bf(D,w,h,sx,sy)-zp)<tol?1:0;
-  if(bk>0&&zp<S.Df-.1){let r=0,g=0,b=0;for(let m=-1;m<=1;m++){const c=1+m*bk;bl4(s,w,h,Cx+(sx-Cx)*c,Cy+(sy-Cy)*c);r+=T4[0];g+=T4[1];b+=T4[2]}d[i]=r/3;d[i+1]=g/3;d[i+2]=b/3}
-  else{bl4(s,w,h,sx,sy);d[i]=T4[0];d[i+1]=T4[1];d[i+2]=T4[2]}d[i+3]=255}
- /* on retire les points isolés (bruit) : une zone est « révélée » si la majorité de ses voisins l'est */
- {const v2=val.slice();for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){const j=y*w+x;let c=val[j-w-1]+val[j-w]+val[j-w+1]+val[j-1]+val[j]+val[j+1]+val[j+w-1]+val[j+w]+val[j+w+1];v2[j]=c<=5?0:1}val.set(v2)}
- /* zones révélées : on prolonge le fond le plus proche, dans la direction où le premier plan s'est écarté */
- for(let y=0,j=0;y<h;y++)for(let x=0;x<w;x++,j++){if(val[j])continue;
-  let dx=ux,dy=uy;if(radial){dx=x-Cx;dy=y-Cy;const l=Math.hypot(dx,dy)||1;dx/=l;dy/=l}
-  const zp=Z[j];let fnd=false;
-  for(let tt=1;tt<=maxLen;tt++){const px=Math.round(x+dx*tt),py=Math.round(y+dy*tt);if(px<0||py<0||px>=w||py>=h)break;const jj=py*w+px;
-   if(val[jj]&&Z[jj]<=zp+.06){let r=0,g=0,b=0,c=0;for(let m=-6;m<=6;m+=3){const qx=Math.round(px-dy*m),qy=Math.round(py+dx*m);if(qx<0||qy<0||qx>=w||qy>=h)continue;const q=qy*w+qx;if(!val[q])continue;r+=d[q*4];g+=d[q*4+1];b+=d[q*4+2];c++}
-    if(c){const i=j*4;d[i]=r/c;d[i+1]=g/c;d[i+2]=b/c;fnd=true}break}}}}
+ let val=new Float32Array(n);const tol=.08;
+ for(let y=0,j=0;y<h;y++)for(let x=0;x<w;x++,j++){const zp=Z[j],k=(zp*255+.5)|0,sx=Cx+(x-Cx-OX[k])/SC[k],sy=Cy+(y-Cy-OY[k])/SC[k];SX[j]=sx;SY[j]=sy;val[j]=Math.abs(bf(D,w,h,sx,sy)-zp)<tol?1:0}
+ /* points isolés retirés, puis bord adouci (2 passes) : transition douce entre le sujet et le fond révélé */
+ {const v2=val.slice();for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){const j=y*w+x,c=val[j-w-1]+val[j-w]+val[j-w+1]+val[j-1]+val[j]+val[j+1]+val[j+w-1]+val[j+w]+val[j+w+1];v2[j]=c<=5?0:1}val=v2;
+  for(let pass=0;pass<2;pass++){const v3=val.slice();for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){const j=y*w+x;v3[j]=(val[j-w-1]+val[j-w]+val[j-w+1]+val[j-1]+val[j]+val[j+1]+val[j+w-1]+val[j+w]+val[j+w+1])/9}val=v3}}
+ /* couleur : la photo là où le sujet est visible ; le fond reconstruit là où il vient d'être découvert (jamais les couleurs du sujet étirées) */
+ for(let y=0,j=0,i=0;y<h;y++)for(let x=0;x<w;x++,j++,i+=4){const sx=SX[j],sy=SY[j],zp=Z[j];let r,g,b;
+  if(bk>0&&zp<S.Df-.1){let r0=0,g0=0,b0=0;for(let m=-1;m<=1;m++){const c=1+m*bk;bl4(s,w,h,Cx+(sx-Cx)*c,Cy+(sy-Cy)*c);r0+=T4[0];g0+=T4[1];b0+=T4[2]}r=r0/3;g=g0/3;b=b0/3}
+  else{bl4(s,w,h,sx,sy);r=T4[0];g=T4[1];b=T4[2]}
+  if(L){const u=sx/L.f-.5,v=sy/L.f-.5,a=1-bf(L.fg,L.W,L.H,u,v)*(1-val[j]);
+   if(a<1){const q=1-a;r=r*a+bf(L.bg[0],L.W,L.H,u,v)*255*q;g=g*a+bf(L.bg[1],L.W,L.H,u,v)*255*q;b=b*a+bf(L.bg[2],L.W,L.H,u,v)*255*q}}
+  d[i]=r;d[i+1]=g;d[i+2]=b;d[i+3]=255}}
 /* Photo 3D : la caméra tourne autour du sujet ; le fond et le premier plan glissent selon leur distance (Force = relief) */
 function par3dFx(s,w,h,d,t,k=1){const S=scene(s,w,h),M=Math.max(w,h),ph=(t==null?0:t*TAU),cam=t==null?[1,-.3]:[Math.cos(ph),Math.sin(ph)*.55],
  K=M*.04*k,zk=(t==null?.5:(1-Math.cos(ph))/2)*.07*k,um=Math.max(S.Df,1-S.Df)+.05,Z0=1+2*K*um/Math.min(w,h)+.004,SC=new Float32Array(256),OX=new Float32Array(256),OY=new Float32Array(256);
