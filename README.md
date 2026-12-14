@@ -9,11 +9,15 @@ Filtres et effets photo originaux, 100 % gratuits. Tout se fait dans le navigate
 - Correcteur : MI-GAN (remplissage IA) suivi d'une finition (raccord de teinte, grain recréé d'après la photo), pinceau ou contour libre, et bouton « autre méthode » (morceaux voisins, sans IA) pour la dernière correction
 - Détourage « Précis » : BiRefNet Lite (licence MIT, [clevr-tools/birefnet-lite-web](https://huggingface.co/clevr-tools/birefnet-lite-web)), ONNX Runtime Web 1.31.1 dans un Worker. Passe 1 sur toute la photo, passe 2 zoomée sur le sujet s'il est petit, fusion facultative avec ISNet (ordinateur WebGPU, si déjà installé), puis nettoyage du masque (îlots isolés, petits trous) et affinage des bords. Le mode Rapide (ISNet) profite du même nettoyage.
 
-- Effets : classés par catégories (Populaires, Lumière & flou, Rétro & glitch, Artistique, Couleur, Déformation, Sujet (IA), Ambiance) ; l'ordre d'affichage est `ECAT`/`EOR`, les indices de `EF` ne bougent jamais (les recettes en dépendent : toujours ajouter un nouvel effet à la fin de `EF`). Aura et « Une couleur » sont des effets (couleurs dans `st.ac` / `st.ah`).
 - Effets : choix de la cible (« Toute la photo », « Le sujet », « L'arrière-plan »). Le sujet est détecté automatiquement (même moteur que le détourage) ; le sujet et l'arrière-plan ont chacun leur effet (`st.e` / `st.e2`) et leur Force (`st.ek` / `st.ek2`). Le pinceau sert à corriger la zone détectée.
+
+- Photo 3D et Vertigo : reprojection 2,5D continue (sans découpage sujet/fond). La profondeur IA est recalée sur les contours de la photo (filtre guidé), projetée vers le nouveau point de vue (z-buffer), puis chaque point va chercher sa couleur dans la photo ; les zones révélées sont reconstruites en prolongeant le fond. La Force règle le relief / l'intensité. Sans moteur de profondeur, une profondeur de secours est utilisée.
 
 ## Hébergement
 GitHub Pages (dépôt public), branche `main`, dossier `/ (root)` : https://zecrouton.github.io/NVZFiltres/
 
 ## Mise à jour
 Quand l'`index.html` de l'APK change, recopier ce fichier ici (et les stickers s'ils changent), puis commit + push : le site se met à jour tout seul.
+
+- Photo 3D au gyroscope : effet « Photo 3D » (profondeur activée) → bouton « 📱 Photo 3D au gyroscope ». Visualiseur WebGL plein écran : la photo bouge en relief selon l'inclinaison du téléphone (`deviceorientation`, autorisation demandée sur iPhone ; repli doigt/souris). Réglage « Relief », bouton « Recentrer ». Code : `open3D()` et `V3*` dans `index.html`.
+- Export de la photo 3D : bouton « Exporter » du visualiseur → un fichier `.html` autonome (photo + profondeur + visualiseur WebGL) qui bouge au gyroscope dans n'importe quel navigateur. Sur iPhone, l'autorisation de mouvement exige une page ouverte en https.
