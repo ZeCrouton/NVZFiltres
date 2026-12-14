@@ -405,6 +405,7 @@ mark{background:var(--acc);color:var(--acc-ink);border-radius:4px;padding:0 2px}
         <div class="chips scroll" id="ratchips" role="radiogroup" aria-label="Format du recadrage"></div>
         <div class="ruler" title="Redresser"><div class="ticks" id="rticks"></div><span class="mark" id="rmark"></span><input type="range" id="ang" min="-45" max="45" step="0.5" value="0" aria-label="Redresser"></div>
         <div class="row"><button class="btn" id="rot90">Pivoter 90°</button><button class="btn" id="flip">Miroir</button><button class="btn" id="cropreset">Rétablir</button></div>
+        <div class="row"><button class="btn acc" id="cropok">✓ Valider le recadrage</button></div>
         <p class="hint">Déplace le cadre ou tire ses coins sur la photo. Glisse la règle pour redresser.</p>
       </section>
       <section class="pane" data-pane="retouche">
@@ -1672,7 +1673,7 @@ function toolFrame(b,rk){const w=b.width,h=b.height,msk=maskG(w,h,false,true),fk
 function draw(){queued=false;if(!src)return;if(!painting)ensureMasks();const m=mode(),useFast=fast&&m!=='paint'&&m!=='heal'&&m!=='stick',s0=useFast?srcFast:src,key=useFast?'f':'s';
  if(cmp){setView(compose(geomC(s0,st.geo,true)));placeSplit();busy(false);return}
  const b=baseOf(s0,key);
- if(m==='paint'||m==='heal'){setView(toolFrame(b,rkey(s0,key)));toolOverlay(m);loupe();placeSplit();busy(false);return}
+ if(m==='paint'||m==='heal'){setView(toolFrame(b,rkey(s0,key)));toolOverlay(m);if(m==='heal')cropDim();loupe();placeSplit();busy(false);return}
  $('loupe').hidden=true;
  if(m==='fix'){const k=JSON.stringify(Object.assign({},st,{bg:0,stk:0,drw:0}))+'|'+healVer+'|'+srcId+key+s0.width+'|'+smoothVer+(smoothHas?1:0)+(blurHas?1:0)+'|x'+maskVer+(maskHas?1:0);
   if(rc.k!==k){const g=cp(b);pipeline(g,{e:st.e,e2:st.e2,ek:st.ek,mask:maskG(b.width,b.height,false,true)});rc={k,c:g}}
@@ -1707,6 +1708,7 @@ function toolOverlay(m){const W=view.width,H=view.height,acc=accent();
  if(m==='heal'&&healStroke){const rr=healStroke.r*W;vctx.fillStyle=acc;vctx.globalAlpha=.45;for(const p of healStroke.pts){vctx.beginPath();vctx.arc(p[0]*W,p[1]*H,rr,0,TAU);vctx.fill()}vctx.globalAlpha=1}
  if(m==='heal'&&healLasso&&healLasso.pts.length>1){const q=healLasso.pts;vctx.beginPath();q.forEach((p,i)=>i?vctx.lineTo(p[0]*W,p[1]*H):vctx.moveTo(p[0]*W,p[1]*H));vctx.closePath();vctx.fillStyle=acc;vctx.globalAlpha=.3;vctx.fill();vctx.globalAlpha=1;vctx.lineJoin='round';vctx.lineWidth=Math.max(2,W/400);vctx.strokeStyle='#fff';vctx.stroke();vctx.strokeStyle=acc;vctx.lineWidth=Math.max(1,W/800);vctx.stroke()}
  if(cursor&&!(m==='heal'&&rtool==='heal'&&hmode==='lasso')){const r=(m==='paint'?+$('bsize').value/100*Math.min(W,H):+$('rsize').value/200*W);vctx.lineWidth=Math.max(2,W/400);vctx.strokeStyle='#fff';vctx.beginPath();vctx.arc(cursor[0]*W,cursor[1]*H,r,0,TAU);vctx.stroke();vctx.strokeStyle=acc;vctx.lineWidth=Math.max(1,W/800);vctx.stroke()}}
+function cropDim(){const k=st.geo.c;if(!k||(k.w>=.999&&k.h>=.999&&k.x<=.001&&k.y<=.001))return;const W=view.width,H=view.height,X=k.x*W,Y=k.y*H,w=k.w*W,h=k.h*H;vctx.save();vctx.fillStyle='rgba(8,6,10,.72)';vctx.fillRect(0,0,W,Y);vctx.fillRect(0,Y+h,W,H-Y-h);vctx.fillRect(0,Y,X,h);vctx.fillRect(X+w,Y,W-X-w,h);vctx.strokeStyle=accent();vctx.lineWidth=Math.max(2,W/300);vctx.strokeRect(X,Y,w,h);vctx.restore()}
 function cropOverlay(){const W=view.width,H=view.height,k=st.geo.c,X=k.x*W,Y=k.y*H,w=k.w*W,h=k.h*H,acc=accent(),lw=Math.max(2,W/300);
  vctx.save();vctx.fillStyle='rgba(8,6,10,.6)';vctx.beginPath();vctx.rect(0,0,W,H);vctx.rect(X,Y,w,h);vctx.fill('evenodd');
  vctx.strokeStyle='rgba(255,255,255,.5)';vctx.lineWidth=Math.max(1,W/700);vctx.beginPath();for(const f of [1/3,2/3]){vctx.moveTo(X+w*f,Y);vctx.lineTo(X+w*f,Y+h);vctx.moveTo(X,Y+h*f);vctx.lineTo(X+w,Y+h*f)}vctx.stroke();
@@ -1874,6 +1876,7 @@ $('ang').addEventListener('dblclick',()=>{if(st.geo.a)set(()=>{st.geo.a=0})});
 $('rot90').onclick=()=>set(()=>{st.geo.r=(st.geo.r+1)%4;st.geo.c={x:0,y:0,w:1,h:1};if(st.geo.ratio)fitRatio(st.geo.ratio)});
 $('flip').onclick=()=>set(()=>{st.geo.f=st.geo.f?0:1;const k=st.geo.c;k.x=1-k.x-k.w});
 $('cropreset').onclick=()=>{const g=st.geo;if(g.a||g.r||g.f||g.c.w<1||g.c.h<1||g.ratio){set(()=>{st.geo=GEO0()});toast('Recadrage annulé')}};
+$('cropok').onclick=()=>{const g=st.geo;const done=g.a||g.r||g.f||g.c.w<1||g.c.h<1;const tb=document.querySelector('.tab[data-tab="filtres"]');if(tb)tb.click();toast(done?'Recadrage appliqué':'Aucun recadrage à appliquer')};
 let cdrag=null;
 function cropDown(e){const p=nrm(e),k=st.geo.c,r=crect(),tol=34/r.w,tolY=34/r.h;
  const corners=[[k.x,k.y,k.x+k.w,k.y+k.h],[k.x+k.w,k.y,k.x,k.y+k.h],[k.x,k.y+k.h,k.x+k.w,k.y],[k.x+k.w,k.y+k.h,k.x,k.y]];
@@ -2145,7 +2148,10 @@ const chipRow=(id,arr)=>{$(id).innerHTML=arr.map((v,i)=>`<button class="chip" ro
 chipRow('fmtchips',FMT.map(f=>f[0]));chipRow('frmchips',FRM);
 function radio(id,v){$(id).querySelectorAll('.chip').forEach(c=>{const on=+c.dataset.i===v;c.setAttribute('aria-pressed',on);c.setAttribute('aria-checked',on)})}
 $('fmtchips').addEventListener('click',e=>{const c=e.target.closest('.chip');if(c)set(()=>{st.fmt=+c.dataset.i})});
-$('frmchips').addEventListener('click',e=>{const c=e.target.closest('.chip');if(!c)return;const i=+c.dataset.i;set(()=>{st.frame=i});if(FRCAP.has(i)&&!st.cap)setTimeout(()=>$('cap').focus({preventScroll:true}),50)});
+$('frmchips').addEventListener('click',e=>{const c=e.target.closest('.chip');if(!c)return;const i=+c.dataset.i;set(()=>{st.frame=i});if(FRCAP.has(i)&&!st.cap)setTimeout(()=>{$('cap').focus({preventScroll:true});capCenter()},60)});
+function capCenter(){const f=$('capf');if(f&&!f.hidden)for(const d of [0,250,500])setTimeout(()=>{if(document.activeElement===$('cap'))f.scrollIntoView({block:'center',behavior:d?'auto':'smooth'})},d)}
+$('cap').addEventListener('focus',capCenter);
+if(window.visualViewport)visualViewport.addEventListener('resize',()=>{if(document.activeElement===$('cap'))capCenter()});
 $('cap').addEventListener('input',e=>{if(!before)before=snap();st.cap=e.target.value.slice(0,40);sync()});$('cap').addEventListener('change',commit);
 document.fonts&&document.fonts.load('600 40px Caveat').then(()=>{fontVer++;req()}).catch(()=>{});
 
