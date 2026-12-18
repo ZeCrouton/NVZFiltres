@@ -366,6 +366,37 @@ mark{background:var(--acc);color:var(--acc-ink);border-radius:4px;padding:0 2px}
 .v3d .v3bot{position:absolute;left:0;right:0;bottom:0;display:grid;gap:6px;padding:12px max(16px,env(safe-area-inset-right)) calc(14px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));background:linear-gradient(transparent,rgba(8,6,10,.85) 40%)}
 .v3d .v3bot .row{margin:0}
 .v3d .v3load{position:absolute;inset:0;display:grid;place-items:center;font-weight:600;color:var(--mute);pointer-events:none}
+
+/* ---------- Montage de photos (plusieurs photos, cadres de séparation) ---------- */
+.mtg{position:fixed;inset:0;z-index:15;background:var(--bg);display:flex;flex-direction:column;overscroll-behavior:none}
+.mtg[hidden]{display:none}
+.mtg .mgtop{flex:none;display:flex;align-items:center;gap:10px;padding:calc(10px + env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) 6px max(12px,env(safe-area-inset-left))}
+.mtg .mgtop h3{flex:1;margin:0;font:800 var(--fs-t) Syne,sans-serif}
+.mtg .mgstage{flex:1;min-height:0;overflow:hidden;display:grid;place-items:center;padding:6px 14px}
+.mtg #mgc{display:block;border-radius:4px;box-shadow:0 12px 40px rgba(0,0,0,.45);touch-action:none;user-select:none;-webkit-user-select:none;cursor:pointer}
+.mtg .mghint{flex:none;margin:0;padding:0 16px 6px;text-align:center;font-size:var(--fs-s);color:var(--mute)}
+.mtg .mgpanel{flex:none;display:grid;gap:10px;align-content:start;padding:10px max(14px,env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left));border-top:1px solid var(--edge);background:var(--glass);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);max-height:46vh;overflow-y:auto}
+.mtg .mgpanel>*{width:100%;max-width:760px;margin-left:auto;margin-right:auto}
+.mtg .mgpane{display:grid;gap:8px;min-height:104px;align-content:start}
+.mtg .mgpane[hidden]{display:none}
+.mtg .mgpane .row{margin:0}
+.mtg .mgpane .hint{margin:0}
+.mtg .seg button{flex:1 1 0;min-height:42px;padding:0 6px;font-size:var(--fs-s);font-weight:700}
+.mtg .btn[aria-pressed=true]{background:var(--acc);color:var(--acc-ink);border-color:transparent}
+.mtg .btn:disabled{opacity:.4}
+.mtg .mglays{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 6px;scrollbar-width:none}
+.mtg .mglays::-webkit-scrollbar{display:none}
+.mtg .mgl{flex:none;min-width:56px;min-height:56px;padding:6px;border-radius:14px;border:2px solid var(--edge);background:var(--glass);display:grid;place-items:center}
+.mtg .mgl[aria-pressed=true]{border-color:var(--acc);background:var(--glass2)}
+.mtg .mgl canvas{display:block}
+.mtg .mgsw{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:2px 0}
+.mtg .mgsw button,.mtg .mgsw label{width:38px;height:38px;border-radius:50%;border:3px solid transparent;box-shadow:inset 0 0 0 1px rgba(127,127,127,.45);flex:none}
+.mtg .mgsw button[aria-pressed=true],.mtg .mgsw label.on{border-color:var(--ink)}
+.mtg .mgsw label{position:relative;overflow:hidden;background:conic-gradient(#ff5f6d,#ffc371,#7ae582,#4cc9f0,#b185db,#ff5f6d);cursor:pointer}
+.mtg .mgsw label input{position:absolute;inset:-8px;width:60px;height:60px;opacity:0;cursor:pointer}
+.mtg .ctl output{min-width:3.2em}
+@media(min-width:861px){.mtg .mgpanel{max-height:none}.mtg .mgstage{padding:10px 24px}}
+@media(max-height:620px){.mtg .mghint{display:none}.mtg .mgpanel{max-height:52vh}}
 </style>
 </head>
 <body>
@@ -373,6 +404,7 @@ mark{background:var(--acc);color:var(--acc-ink);border-radius:4px;padding:0 2px}
 <header class="top">
   <div class="brand"><img class="logo" alt="" src="data:image/webp;base64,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"><span>nvz filtres</span></div>
   <button class="ib" id="open" aria-label="Ouvrir une photo" title="Ouvrir une photo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 4H6.500A3.500 3.500 0 003 7.500v9A3.500 3.500 0 006.500 20h11a3.500 3.500 0 003.500-3.500V12"/><path d="M3.500 17l4.800-4.800a2 2 0 012.800 0L18.500 19.600"/><path d="M18 2.500v7M14.500 6h7"/></svg></button>
+  <button class="ib" id="mont" aria-label="Montage de plusieurs photos" title="Montage de plusieurs photos"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="5" rx="1.5"/><rect x="13" y="10" width="8" height="11" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/></svg></button>
   <button class="ib" id="undo" aria-label="Annuler" title="Annuler (Ctrl+Z)" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 010 11H11"/></svg></button>
   <button class="ib" id="redo" aria-label="Rétablir" title="Rétablir (Ctrl+Y)" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 14l5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 000 11H13"/></svg></button>
   <button class="ib" id="resetTop" aria-label="Tout réinitialiser" title="Tout réinitialiser"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg></button>
@@ -549,7 +581,7 @@ mark{background:var(--acc);color:var(--acc-ink);border-radius:4px;padding:0 2px}
   <div class="row"><button class="btn" id="fav">Garder en favori</button></div>
   <div class="chips" id="favs"></div>
   <h4 class="exph">Autres formats</h4>
-  <div class="row" style="margin-top:0"><button class="btn" id="anim">GIF ou vidéo</button><button class="btn" id="sheet">Planche-contact</button><button class="btn" id="batch">Lot de photos</button></div>
+  <div class="row" style="margin-top:0"><button class="btn" id="anim">GIF ou vidéo</button><button class="btn" id="sheet">Planche-contact</button><button class="btn" id="batch">Lot de photos</button><button class="btn" id="mont2">Montage</button></div>
   <div class="row"><button class="btn" id="expclose">Fermer</button></div>
 </dialog>
 <dialog id="setd" aria-labelledby="setdt">
@@ -579,6 +611,46 @@ mark{background:var(--acc);color:var(--acc-ink);border-radius:4px;padding:0 2px}
     <div class="row"><button class="btn" id="v3re" style="flex:1;padding:0 8px">Recentrer</button><button class="btn" id="v3ex" style="flex:1;padding:0 8px">Exporter</button><button class="btn acc" id="v3ok" style="flex:1;padding:0 8px">Terminé</button></div>
   </div>
 </div>
+<div class="mtg" id="mtg" role="dialog" aria-label="Montage de photos" hidden>
+  <div class="mgtop">
+    <button class="ib" id="mgx" aria-label="Fermer le montage"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    <h3>Montage</h3>
+    <button class="btn acc" id="mgsave">Enregistrer</button>
+  </div>
+  <div class="mgstage" id="mgstage"><canvas id="mgc" aria-label="Montage de photos. Touche une case pour la choisir, glisse pour cadrer la photo, pince pour zoomer."></canvas></div>
+  <p class="mghint" id="mghint">Touche une case pour ajouter une photo · glisse pour cadrer · pince pour zoomer</p>
+  <div class="mgpanel">
+    <div class="seg" id="mgtabs" role="group" aria-label="Réglages du montage">
+      <button data-t="lay" aria-pressed="true">Disposition</button><button data-t="fmt" aria-pressed="false">Format</button><button data-t="frm" aria-pressed="false">Cadres</button><button data-t="pho" aria-pressed="false">Photos</button>
+    </div>
+    <div class="mgpane" data-p="lay">
+      <div class="chips scroll" id="mgcount" role="radiogroup" aria-label="Nombre de photos"></div>
+      <div class="mglays" id="mglays" role="radiogroup" aria-label="Disposition"></div>
+    </div>
+    <div class="mgpane" data-p="fmt" hidden>
+      <div class="chips scroll" id="mgfmts" role="radiogroup" aria-label="Format du montage"></div>
+      <div class="seg" id="mgsz" role="radiogroup" aria-label="Taille de l'image"><button data-i="0" aria-pressed="false">Moyenne</button><button data-i="1" aria-pressed="true">Grande</button><button data-i="2" aria-pressed="false">Maximale</button></div>
+      <p class="hint" id="mgszi"></p>
+    </div>
+    <div class="mgpane" data-p="frm" hidden>
+      <div class="ctl"><label for="mggap">Séparation</label><input type="range" id="mggap" min="0" max="80" value="16"><output id="mggapo">16</output></div>
+      <div class="ctl"><label for="mgmar">Marge</label><input type="range" id="mgmar" min="0" max="80" value="16"><output id="mgmaro">16</output></div>
+      <div class="ctl"><label for="mgrad">Arrondi</label><input type="range" id="mgrad" min="0" max="100" value="0"><output id="mgrado">0</output></div>
+      <div class="mgsw" id="mgsw" role="radiogroup" aria-label="Couleur du cadre"></div>
+    </div>
+    <div class="mgpane" data-p="pho" hidden>
+      <div class="row"><button class="btn" id="mgadd" title="Ajouter des photos de ta galerie">Ajouter</button><button class="btn" id="mgcur" title="Ajouter la photo en cours de retouche, avec ses effets">Photo en cours</button></div>
+      <label class="switch">Appliquer mon rendu actuel aux photos<input type="checkbox" id="mglook"></label>
+      <div id="mgsel" hidden>
+        <p class="hint" id="mgselt">Case 1</p>
+        <div class="ctl"><label for="mgz">Zoom</label><input type="range" id="mgz" min="100" max="400" value="100"><output id="mgzo">100 %</output></div>
+        <div class="row"><button class="btn" id="mgchg">Changer</button><button class="btn" id="mgswap" aria-pressed="false">Échanger</button><button class="btn" id="mgctr">Recentrer</button><button class="btn" id="mgdel">Retirer</button></div>
+      </div>
+      <div class="row"><button class="btn" id="mgclear">Tout vider</button></div>
+    </div>
+  </div>
+</div>
+<input type="file" id="mgin" accept="image/*" multiple hidden>
 <dialog id="dlg">
   <h3 id="dt"></h3>
   <div id="dmedia"></div>
@@ -2442,7 +2514,7 @@ $('gear').onclick=()=>{try{$('setd').showModal()}catch(err){$('setd').setAttribu
 $('setclose').onclick=()=>$('setd').close();
 $('setd').addEventListener('click',e=>{if(e.target===$('setd'))$('setd').close()});
 $('ver').textContent='NVZ Filtres'+(NA&&NA.version?' · version '+NA.version():'')+' · 100 % gratuit, tes photos restent sur ton appareil.';
-window.nvzBack=()=>{if($('helpd').open){$('helpd').close();return true}if($('expd').open){$('expd').close();return true}if($('setd').open){$('setd').close();return true}if(dlg.open){dlg.close();return true}if(paintOn){setPaint(false);return true}if(tab==='stickers'&&stkSel>=0){stkSel=-1;stkUI();req();return true}if(tab!=='filtres'){setTab('filtres');return true}return false};
+window.nvzBack=()=>{if($('helpd').open){$('helpd').close();return true}if($('expd').open){$('expd').close();return true}if($('setd').open){$('setd').close();return true}if(dlg.open){dlg.close();return true}if(MG.on){mgClose();return true}if(paintOn){setPaint(false);return true}if(tab==='stickers'&&stkSel>=0){stkSel=-1;stkUI();req();return true}if(tab!=='filtres'){setTab('filtres');return true}return false};
 window.nvzOpen=(dataUrl,nm,count)=>{fetch(dataUrl).then(r=>r.blob()).then(b=>{load(new File([b],nm||'photo.jpg',{type:b.type||'image/jpeg'}));if(count>1)setTimeout(()=>toast(count+' photos reçues : la première est ouverte, « Enregistrer » puis « Lot de photos » pour les autres'),700)}).catch(()=>toast('Impossible d\'ouvrir la photo reçue'))};
 if(!SET.split)split=0;
 /* Aide */
@@ -2460,7 +2532,7 @@ const GEST=[
 ];
 const ico=id=>{const s=document.querySelector('#'+id+' svg');return s?s.outerHTML:''};
 const tabIco=t=>{const s=document.querySelector(`.tab[data-tab="${t}"] svg`);return s?s.outerHTML:''};
-const BTNS=[['open','Ouvrir','Choisir une photo de la galerie'],['undo','Annuler','Revenir en arrière d\'une action'],['redo','Rétablir','Refaire ce que tu as annulé'],['resetTop','Tout réinitialiser','Repartir de la photo d\'origine'],['save','Enregistrer','Garder ou envoyer la photo, la recette, un GIF…',1],['gear','Apparence','Couleur, mode sombre, ligne avant / après'],['dice','Hasard','Une combinaison surprise à chaque touche'],['help','Aide','Cette page, à tout moment']];
+const BTNS=[['open','Ouvrir','Choisir une photo de la galerie'],['mont','Montage','Réunir plusieurs photos avec des cadres de séparation'],['undo','Annuler','Revenir en arrière d\'une action'],['redo','Rétablir','Refaire ce que tu as annulé'],['resetTop','Tout réinitialiser','Repartir de la photo d\'origine'],['save','Enregistrer','Garder ou envoyer la photo, la recette, un GIF…',1],['gear','Apparence','Couleur, mode sombre, ligne avant / après'],['dice','Hasard','Une combinaison surprise à chaque touche'],['help','Aide','Cette page, à tout moment']];
 const TABS={
  filtres:['Change l\'ambiance de la photo en une touche.',['Choisis une catégorie : Tous, Essentiels, Film, Lumière, N&B, Créatif.','Touche une vignette : le filtre s\'applique à ta photo.','Règle l\'Intensité avec le curseur.'],'Glisse sur la photo vers la gauche ou la droite pour passer au filtre suivant. Touche le chiffre pour revenir à 100.'],
  reglages:['Lumière, couleurs et détails, réglés à la main.',['Touche une puce : Luminosité, Contraste, Saturation, Température, Teinte, Fondu, Vignette, Grain, Netteté.','Bouge le curseur : à gauche moins, à droite plus.','« Remettre les réglages à zéro » efface tout.'],'Touche la valeur ou double-tape le curseur pour remettre ce réglage à zéro.'],
@@ -2473,7 +2545,7 @@ const TABS={
  ambiance:['Copie les couleurs d\'une photo que tu aimes.',['Touche « Choisir un modèle » et prends une photo dont tu aimes les couleurs.','Ses couleurs et sa lumière passent sur ta photo.','Règle la Force, ou « Retirer » le modèle.'],'Marche très bien avec un coucher de soleil, une affiche de film ou une photo de vacances.'],
  cadre:['Format pour les réseaux et cadres façon tirage.',['Format : Carré 1:1, Portrait 4:5, Story 9:16, Paysage 16:9.','Cadre : Polaroid, Pellicule 35 mm, Photomaton, Timbre-poste.','Polaroid : écris ta légende en dessous.'],'Story 9:16 est idéal pour Instagram et WhatsApp en plein écran.'],
  recettes:['Garde et partage tes réglages.',['Le code en haut résume tous tes réglages : « Copier » pour l\'envoyer à quelqu\'un.','Colle un code NVZ reçu, puis « Appliquer ».','« Garder en favori » pour le retrouver en un toucher.'],'Une recette s\'applique à n\'importe quelle photo : pratique pour garder le même style partout.'],
- creations:['GIF, vidéo, planche-contact, plusieurs photos d\'un coup.',['GIF ou vidéo : ta photo animée (Glitch, VHS, Néon, Kaléidoscope bougent vraiment).','Planche-contact : ta photo avec 9 effets, sur une seule image.','Lot de photos : ta recette appliquée à plusieurs photos (60 max), dans un fichier zip.'],'« Tout réinitialiser » remet la photo comme à l\'ouverture.']
+ creations:['GIF, vidéo, planche-contact, montage, plusieurs photos d\'un coup.',['Montage : plusieurs photos réunies dans un seul cadre, avec des séparations (bouton Montage en haut).','GIF ou vidéo : ta photo animée (Glitch, VHS, Néon, Kaléidoscope bougent vraiment).','Planche-contact : ta photo avec 9 effets, sur une seule image.','Lot de photos : ta recette appliquée à plusieurs photos (60 max), dans un fichier zip.'],'« Tout réinitialiser » remet la photo comme à l\'ouverture.']
 };
 const NAMES={filtres:'Filtres',reglages:'Réglages',recadrer:'Recadrer',retouche:'Retouche',effets:'Effets',fond:'Fond',stickers:'Ajouter',dessin:'Dessin',ambiance:'Ambiance',cadre:'Cadre',recettes:'Recettes',creations:'Créations'};
 const FAQ=[
@@ -2485,6 +2557,7 @@ const FAQ=[
  ['Ma photo est-elle envoyée sur Internet ?','Non. Tout se fait sur ton appareil, même sans connexion. L\'app est 100 % gratuite, sans compte ni pub.'],
  ['Changer la couleur de l\'app ou passer en mode clair ?','Roue crantée en haut à droite : couleur automatique (prise sur ta photo) ou au choix, mode sombre, ligne avant / après.'],
  ['Partager mes réglages avec quelqu\'un ?','Touche « Enregistrer » : la partie « Ta recette » donne un code qui résume tous tes réglages. « Copier » pour l\'envoyer, colle un code reçu puis « Appliquer », ou « Garder en favori ». Une recette marche sur n\'importe quelle photo.'],
+ ['Faire un montage de plusieurs photos ?','Touche le bouton Montage en haut (ou « Enregistrer » puis « Montage »). Choisis le nombre de photos, la disposition et le format (Carré, Story, Paysage…), règle la séparation, la marge, l\'arrondi et la couleur du cadre, puis touche une case pour y mettre une photo. Glisse pour cadrer, pince pour zoomer.'],
  ['Faire un GIF, une vidéo, une planche-contact ?','Touche « Enregistrer », puis « Autres formats » : GIF ou vidéo (Glitch, VHS, Néon… bougent vraiment), Planche-contact (9 effets sur une image), Lot de photos (ta recette sur 60 photos max, dans un zip).'],
  ['Utiliser l\'app hors connexion ?','Sur le site, installe-la depuis le menu du navigateur (« Ajouter à l\'écran d\'accueil » ou « Installer ») : elle marche ensuite sans Internet.'],
  ['Le bouton retour du téléphone ?','Il ferme la fenêtre ouverte, puis revient à l\'onglet Filtres, puis quitte l\'app.'],
@@ -2975,6 +3048,158 @@ $('zsub').onclick=()=>subjectToMask().then(ok=>{if(ok){if(paintOn)setPaint(false
 const segOp=async sg=>{if(!await segEnsure(true))return;if(rtool==='smooth')smoothHas=true;if(rtool==='blur')blurHas=true;set(()=>{st.heals=st.heals.concat([{t:rtool,sg,h:rhard}])});mKey='';req();toast(sg===1?'Sujet sélectionné':'Arrière-plan sélectionné')};
 $('rsSub').onclick=()=>segOp(1);$('rsBg').onclick=()=>segOp(2);
 document.fonts&&document.fonts.addEventListener&&document.fonts.addEventListener('loadingdone',()=>{fontVer++;LC.clear();req()});
+/* ---------- Montage de photos : plusieurs photos séparées par des cadres ---------- */
+const MGF=[['Carré 1:1',1,1],['Portrait 4:5',4,5],['Story 9:16',9,16],['Paysage 16:9',16,9],['Photo 3:2',3,2],['Portrait 2:3',2,3],['Affiche A4',210,297]];
+const MGS=[1600,2400,3200];
+const MGC=[['Blanc','#ffffff'],['Crème','#f3ece0'],['Rose pâle','#f6d5d9'],['Sauge','#cdd8c4'],['Gris clair','#cfd2d6'],['Bleu nuit','#14233f'],['Anthracite','#2a2a2e'],['Noir','#000000']];
+const mgGrid=(c,r)=>{const o=[];for(let j=0;j<r;j++)for(let i=0;i<c;i++)o.push([i/c,j/r,1/c,1/r]);return o};
+const mgRows=a=>{const o=[],R=a.length;a.forEach((n,j)=>{for(let i=0;i<n;i++)o.push([i/n,j/R,1/n,1/R])});return o};
+const mgDiag=(n,s,h)=>{const o=[],t=k=>k/n+s/2,b=k=>k/n-s/2;for(let k=0;k<n;k++){const t0=k?t(k):0,t1=k<n-1?t(k+1):1,b0=k?b(k):0,b1=k<n-1?b(k+1):1,p=[[t0,0],[t1,0],[b1,1],[b0,1]];o.push({p:h?p.map(a=>[a[1],a[0]]):p})}return o};
+const MGL=[
+ {n:2,nm:'Côte à côte',c:mgGrid(2,1)},{n:2,nm:'Empilées',c:mgGrid(1,2)},{n:2,nm:'Grande + petite',c:[[0,0,.62,1],[.62,0,.38,1]]},{n:2,nm:'Haute + basse',c:[[0,0,1,.62],[0,.62,1,.38]]},{n:2,nm:'Diagonale',c:mgDiag(2,.24)},{n:2,nm:'Diagonale couchée',c:mgDiag(2,.24,1)},
+ {n:3,nm:'3 colonnes',c:mgGrid(3,1)},{n:3,nm:'3 lignes',c:mgGrid(1,3)},{n:3,nm:'1 grande + 2',c:[[0,0,.6,1],[.6,0,.4,.5],[.6,.5,.4,.5]]},{n:3,nm:'2 + 1 grande',c:[[0,0,.4,.5],[0,.5,.4,.5],[.4,0,.6,1]]},{n:3,nm:'Haute + 2',c:[[0,0,1,.55],[0,.55,.5,.45],[.5,.55,.5,.45]]},{n:3,nm:'2 + large',c:[[0,0,.5,.55],[.5,0,.5,.55],[0,.55,1,.45]]},{n:3,nm:'Bandes obliques',c:mgDiag(3,.2)},{n:3,nm:'Bandes couchées',c:mgDiag(3,.2,1)},
+ {n:4,nm:'Grille 2×2',c:mgGrid(2,2)},{n:4,nm:'4 colonnes',c:mgGrid(4,1)},{n:4,nm:'4 lignes',c:mgGrid(1,4)},{n:4,nm:'1 grande + 3',c:[[0,0,.6,1],[.6,0,.4,1/3],[.6,1/3,.4,1/3],[.6,2/3,.4,1/3]]},{n:4,nm:'Haute + 3',c:[[0,0,1,.6],[0,.6,1/3,.4],[1/3,.6,1/3,.4],[2/3,.6,1/3,.4]]},{n:4,nm:'Mosaïque',c:[[0,0,.6,.6],[.6,0,.4,.4],[.6,.4,.4,.6],[0,.6,.6,.4]]},{n:4,nm:'Bandes obliques',c:mgDiag(4,.16)},
+ {n:5,nm:'2 + 3',c:mgRows([2,3])},{n:5,nm:'3 + 2',c:mgRows([3,2])},{n:5,nm:'1 grande + 4',c:[[0,0,.5,1],[.5,0,.25,.5],[.75,0,.25,.5],[.5,.5,.25,.5],[.75,.5,.25,.5]]},{n:5,nm:'Bandeau + 4',c:[[0,0,1,.5],[0,.5,.25,.5],[.25,.5,.25,.5],[.5,.5,.25,.5],[.75,.5,.25,.5]]},{n:5,nm:'Bandes obliques',c:mgDiag(5,.14)},
+ {n:6,nm:'Grille 3×2',c:mgGrid(3,2)},{n:6,nm:'Grille 2×3',c:mgGrid(2,3)},{n:6,nm:'1 grande + 5',c:[[0,0,2/3,2/3],[2/3,0,1/3,1/3],[2/3,1/3,1/3,1/3],[0,2/3,1/3,1/3],[1/3,2/3,1/3,1/3],[2/3,2/3,1/3,1/3]]},{n:6,nm:'2 + 4',c:mgRows([2,4])},{n:6,nm:'Bandes obliques',c:mgDiag(6,.12)},
+ {n:7,nm:'3 + 4',c:mgRows([3,4])},{n:7,nm:'4 + 3',c:mgRows([4,3])},{n:7,nm:'2 + 3 + 2',c:mgRows([2,3,2])},
+ {n:8,nm:'Grille 4×2',c:mgGrid(4,2)},{n:8,nm:'Grille 2×4',c:mgGrid(2,4)},{n:8,nm:'3 + 2 + 3',c:mgRows([3,2,3])},
+ {n:9,nm:'Grille 3×3',c:mgGrid(3,3)},{n:9,nm:'2 + 3 + 4',c:mgRows([2,3,4])},{n:9,nm:'4 + 2 + 3',c:mgRows([4,2,3])}
+];
+const MG={on:false,fmt:0,lay:MGL.findIndex(l=>l.n===4),gap:16,mar:16,rad:0,col:'#ffffff',sel:-1,swap:false,look:false,size:1,cells:Array(9).fill(null),tab:'lay',G:null,raf:0,ptr:new Map(),down:-1,multi:false,pz:null,target:-1};
+const mgClamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+
+/* Géométrie : chaque case en pixels (rectangle arrondi ou polygone) */
+function mgGeo(W,H,li,gp,mr,rd){const s=Math.min(W,H),g=gp*s/1000,m=mr*s/1000,ix=m,iy=m,iw=W-2*m,ih=H-2*m,E=1e-4;
+ return MGL[li].c.map(c=>{
+  if(c.p){const p=c.p.map(a=>[ix+a[0]*iw,iy+a[1]*ih]),xs=p.map(a=>a[0]),ys=p.map(a=>a[1]),x0=Math.min(...xs),y0=Math.min(...ys);
+   return{poly:true,p,bx:x0,by:y0,bw:Math.max(...xs)-x0,bh:Math.max(...ys)-y0,r:0}}
+  const x=c[0],y=c[1],w=c[2],h=c[3],l=x<E?0:g/2,t=y<E?0:g/2,r=x+w>1-E?0:g/2,b=y+h>1-E?0:g/2,
+   bx=ix+x*iw+l,by=iy+y*ih+t,bw=w*iw-l-r,bh=h*ih-t-b;
+  return{poly:false,p:[[bx,by],[bx+bw,by],[bx+bw,by+bh],[bx,by+bh]],bx,by,bw,bh,r:Math.min(bw,bh)/2*rd/100}})}
+function mgPath(x,q){x.beginPath();
+ if(q.poly){q.p.forEach((a,i)=>i?x.lineTo(a[0],a[1]):x.moveTo(a[0],a[1]));x.closePath();return}
+ const r=Math.min(q.r,q.bw/2,q.bh/2),X=q.bx,Y=q.by,w=q.bw,h=q.bh;
+ if(r<.5){x.rect(X,Y,w,h);return}
+ x.moveTo(X+r,Y);x.arcTo(X+w,Y,X+w,Y+h,r);x.arcTo(X+w,Y+h,X,Y+h,r);x.arcTo(X,Y+h,X,Y,r);x.arcTo(X,Y,X+w,Y,r);x.closePath()}
+
+/* Cases en biais : le cadre de séparation est tracé par-dessus, sans toucher au bord extérieur */
+function mgSep(x,G,W,H,m,g,col){if(!G.some(q=>q.poly))return;x.save();x.beginPath();x.rect(m,m,W-2*m,H-2*m);x.clip();x.strokeStyle=col;x.lineWidth=g;x.lineCap='square';
+ const near=(a,b)=>Math.abs(a-b)<.5,L=m,R=W-m,T=m,B=H-m;
+ G.forEach(q=>{if(!q.poly)return;const p=q.p;for(let k=0;k<p.length;k++){const a=p[k],b=p[(k+1)%p.length];
+  const edge=(near(a[0],L)&&near(b[0],L))||(near(a[0],R)&&near(b[0],R))||(near(a[1],T)&&near(b[1],T))||(near(a[1],B)&&near(b[1],B));
+  if(!edge){x.beginPath();x.moveTo(a[0],a[1]);x.lineTo(b[0],b[1]);x.stroke()}}});x.restore()}
+
+/* Dessin : aperçu (o.ui) ou export (o.full) */
+function mgDraw(c,o){const W=c.width,H=c.height,x=c.getContext('2d'),G=mgGeo(W,H,MG.lay,MG.gap,MG.mar,MG.rad),s=Math.min(W,H),g=MG.gap*s/1000,m=MG.mar*s/1000;
+ x.fillStyle=MG.col;x.fillRect(0,0,W,H);x.imageSmoothingEnabled=true;x.imageSmoothingQuality='high';
+ G.forEach((q,i)=>{const cl=MG.cells[i];x.save();mgPath(x,q);x.clip();
+  if(cl){const im=o.full?cl.src:cl.prev,iw=im.width,ih=im.height,k=Math.max(q.bw/iw,q.bh/ih)*cl.z,dw=iw*k,dh=ih*k;
+   x.drawImage(im,q.bx+(q.bw-dw)/2+cl.ox*(dw-q.bw)/2,q.by+(q.bh-dh)/2+cl.oy*(dh-q.bh)/2,dw,dh)}
+  else if(o.ui){const cx=q.bx+q.bw/2,cy=q.by+q.bh/2,u=Math.min(q.bw,q.bh)*.14;x.fillStyle='rgba(127,127,127,.32)';x.fillRect(q.bx,q.by,q.bw,q.bh);
+   x.strokeStyle='rgba(255,255,255,.9)';x.lineWidth=Math.max(2,u*.24);x.lineCap='round';x.beginPath();x.moveTo(cx-u,cy);x.lineTo(cx+u,cy);x.moveTo(cx,cy-u);x.lineTo(cx,cy+u);x.stroke()}
+  x.restore()});
+ if(g>0)mgSep(x,G,W,H,m,g,MG.col);
+ if(o.ui&&MG.sel>=0&&G[MG.sel]){x.save();x.lineJoin='round';mgPath(x,G[MG.sel]);const lw=Math.max(3,s/150);x.lineWidth=lw;
+  x.strokeStyle=getComputedStyle(document.documentElement).getPropertyValue('--acc').trim()||'#ff9a62';if(MG.swap)x.setLineDash([lw*3,lw*2]);x.stroke();x.restore()}
+ return G}
+
+/* Aperçu */
+function mgFit(){const c=$('mgc'),b=$('mgstage'),cs=getComputedStyle(b),aw=b.clientWidth-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight),ah=b.clientHeight-parseFloat(cs.paddingTop)-parseFloat(cs.paddingBottom);
+ if(aw<=0||ah<=0)return;const f=MGF[MG.fmt],ar=f[1]/f[2],w=Math.max(40,Math.min(aw,ah*ar)),h=w/ar,d=Math.min(2,window.devicePixelRatio||1);
+ c.style.width=w+'px';c.style.height=h+'px';const W=Math.round(w*d),H=Math.round(h*d);if(c.width!==W||c.height!==H){c.width=W;c.height=H}mgReq()}
+function mgReq(){if(MG.raf||!MG.on)return;MG.raf=requestAnimationFrame(()=>{MG.raf=0;MG.G=mgDraw($('mgc'),{ui:true})})}
+
+/* Photos */
+function mgBake(o){let s=o.raw;if(MG.look&&!o.cur){s=cp(o.raw);pipeline(s,{e:st.e,e2:st.e2,ek:st.ek,mask:null})}o.src=s;o.prev=scaled(s,720)}
+function mgItem(raw,name,cur){const o={raw,name,cur,z:1,ox:0,oy:0};mgBake(o);return o}
+function mgPlace(items,at){const n=MGL[MG.lay].n;let k=n;
+ if(!MG.cells.some(Boolean)&&items.length>1){k=Math.min(9,items.length);if(k!==n)MG.lay=MGL.findIndex(l=>l.n===k);at=-1}
+ const order=[];if(at>=0&&at<k)order.push(at);for(let i=0;i<k;i++)if(i!==at&&!MG.cells[i])order.push(i);
+ let used=0;for(const it of items){if(used>=order.length)break;MG.cells[order[used++]]=it}
+ const extra=items.length-used;
+ if(extra>0)toast(used?extra+(extra>1?' photos n\'ont':' photo n\'a')+' pas de case : choisis une disposition avec plus de cases':'Toutes les cases sont remplies : touche une case pour changer sa photo');
+ MG.sel=-1;MG.swap=false;mgSync()}
+async function mgAdd(files,at){files=files.slice(0,24);openDlg('Montage','Préparation des photos…');const items=[];
+ for(let i=0;i<files.length;i++){progress(i/files.length,'Photo '+(i+1)+' sur '+files.length+'…');await tick();
+  try{const img=await loadImg(files[i]);items.push(mgItem(scaled(img,1800),files[i].name,false))}catch(err){}}
+ dlg.close();if(!items.length){toast('Impossible de lire ces images');return}mgPlace(items,at)}
+async function mgCur(){if(!orig){toast('Ouvre d\'abord une photo');return}openDlg('Montage','Préparation de ta photo…');await tick();await tick();let c;
+ try{c=renderFull(orig,1800)}catch(err){dlg.close();toast('Impossible de préparer cette photo');return}dlg.close();mgPlace([mgItem(c,name||'photo',true)],-1)}
+function mgPick(i){MG.target=i;$('mgin').click()}
+
+/* Interface */
+function mgSelUI(){const i=MG.sel,n=MGL[MG.lay].n,ok=i>=0&&i<n,cl=ok&&MG.cells[i];$('mgsel').hidden=!ok;if(!ok)return;
+ $('mgselt').textContent='Case '+(i+1)+(cl?'':' (vide)');['mgz','mgctr','mgdel'].forEach(id=>{$(id).disabled=!cl});$('mgswap').setAttribute('aria-pressed',String(MG.swap));mgZUI()}
+function mgZUI(){const cl=MG.cells[MG.sel],z=cl?Math.round(cl.z*100):100;$('mgz').value=z;$('mgzo').textContent=z+' %';fillPct($('mgz'))}
+function mgThumb(cv,li,ar){const T=64,w=ar>=1?T:Math.round(T*ar),h=ar>=1?Math.round(T/ar):T,d=2;cv.width=w*d;cv.height=h*d;cv.style.width=w+'px';cv.style.height=h+'px';
+ const x=cv.getContext('2d'),W=cv.width,H=cv.height,s=Math.min(W,H),G=mgGeo(W,H,li,50,50,0);x.fillStyle='#7d7d84';x.fillRect(0,0,W,H);x.fillStyle='#ffffff';
+ G.forEach(q=>{mgPath(x,q);x.fill()});mgSep(x,G,W,H,50*s/1000,50*s/1000,'#7d7d84')}
+function mgBuild(){const n=MGL[MG.lay].n,f=MGF[MG.fmt],ar=f[1]/f[2];
+ const cb=$('mgcount');cb.textContent='';for(let k=2;k<=9;k++){const b=document.createElement('button');b.className='chip';b.setAttribute('role','radio');b.setAttribute('aria-pressed',String(k===n));b.textContent=k+' photos';
+  b.onclick=()=>{if(k===n)return;MG.lay=MGL.findIndex(l=>l.n===k);MG.sel=-1;MG.swap=false;mgSync()};cb.append(b)}
+ const lb=$('mglays');lb.textContent='';MGL.forEach((l,i)=>{if(l.n!==n)return;const b=document.createElement('button');b.className='mgl';b.setAttribute('role','radio');b.setAttribute('aria-pressed',String(i===MG.lay));b.setAttribute('aria-label',l.nm);b.title=l.nm;
+  const cv=document.createElement('canvas');mgThumb(cv,i,ar);b.append(cv);b.onclick=()=>{MG.lay=i;mgSync()};lb.append(b)});
+ const fb=$('mgfmts');fb.textContent='';MGF.forEach((a,i)=>{const b=document.createElement('button');b.className='chip';b.setAttribute('role','radio');b.setAttribute('aria-pressed',String(i===MG.fmt));b.textContent=a[0];b.onclick=()=>{MG.fmt=i;mgSync();mgFit()};fb.append(b)});
+ const sw=$('mgsw');sw.textContent='';MGC.forEach(a=>{const b=document.createElement('button');b.setAttribute('role','radio');b.setAttribute('aria-pressed',String(a[1]===MG.col));b.setAttribute('aria-label',a[0]);b.title=a[0];b.style.background=a[1];b.onclick=()=>{MG.col=a[1];mgBuild();mgReq()};sw.append(b)});
+ const own=!MGC.some(a=>a[1]===MG.col),lab=document.createElement('label');lab.title='Autre couleur';lab.setAttribute('aria-label','Autre couleur');if(own){lab.classList.add('on');lab.style.background=MG.col}
+ const inp=document.createElement('input');inp.type='color';inp.value=MG.col;inp.oninput=()=>{MG.col=inp.value;lab.classList.add('on');lab.style.background=MG.col;sw.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed','false'));mgReq()};lab.append(inp);sw.append(lab);
+ const L=MGS[MG.size],W=Math.round(f[1]>=f[2]?L:L*ar),H=Math.round(f[1]>=f[2]?L/ar:L);$('mgszi').textContent='Image finale : '+W+' × '+H+' px';
+ $('mgsz').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.i===MG.size)));
+ [['mggap','gap'],['mgmar','mar'],['mgrad','rad']].forEach(a=>{$(a[0]).value=MG[a[1]];$(a[0]+'o').textContent=MG[a[1]];fillPct($(a[0]))});
+ document.querySelectorAll('#mgtabs button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.t===MG.tab)));
+ document.querySelectorAll('#mtg .mgpane').forEach(p=>{p.hidden=p.dataset.p!==MG.tab});
+ $('mglook').checked=MG.look;mgSelUI()}
+function mgSync(){mgBuild();mgReq()}
+
+/* Gestes sur l'aperçu */
+const mgIn=(p,x,y)=>{let r=false;for(let i=0,j=p.length-1;i<p.length;j=i++){const a=p[i],b=p[j];if((a[1]>y)!==(b[1]>y)&&x<(b[0]-a[0])*(y-a[1])/(b[1]-a[1])+a[0])r=!r}return r};
+function mgHit(e){const c=$('mgc'),r=c.getBoundingClientRect(),x=(e.clientX-r.left)*c.width/r.width,y=(e.clientY-r.top)*c.height/r.height,G=MG.G||[];for(let i=0;i<G.length;i++)if(mgIn(G[i].p,x,y))return i;return -1}
+function mgPan(cl,dx,dy){const q=MG.G&&MG.G[MG.sel];if(!q)return;const iw=cl.prev.width,ih=cl.prev.height,k=Math.max(q.bw/iw,q.bh/ih)*cl.z,dw=iw*k,dh=ih*k;
+ if(dw-q.bw>1)cl.ox=mgClamp(cl.ox+dx/((dw-q.bw)/2),-1,1);else cl.ox=0;if(dh-q.bh>1)cl.oy=mgClamp(cl.oy+dy/((dh-q.bh)/2),-1,1);else cl.oy=0}
+function mgSwapCells(a,b){const t=MG.cells[a];MG.cells[a]=MG.cells[b];MG.cells[b]=t;MG.swap=false;MG.sel=b;mgSelUI();mgReq()}
+function mgGestures(){const c=$('mgc');
+ c.addEventListener('pointerdown',e=>{try{c.setPointerCapture(e.pointerId)}catch(err){}MG.ptr.set(e.pointerId,{x:e.clientX,y:e.clientY,x0:e.clientX,y0:e.clientY,moved:false});
+  if(MG.ptr.size===1){MG.multi=false;const i=mgHit(e);MG.down=i;
+   if(MG.swap){if(i>=0&&i!==MG.sel&&MG.sel>=0){mgSwapCells(MG.sel,i);MG.down=-2;return}MG.swap=false}
+   if(i>=0&&i!==MG.sel){MG.sel=i}mgSelUI();mgReq()}
+  else if(MG.ptr.size===2){MG.multi=true;const cl=MG.cells[MG.sel];if(cl){const v=[...MG.ptr.values()];MG.pz={d:Math.hypot(v[0].x-v[1].x,v[0].y-v[1].y)||1,z:cl.z}}}});
+ c.addEventListener('pointermove',e=>{const p=MG.ptr.get(e.pointerId);if(!p)return;const dx=e.clientX-p.x,dy=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY;if(Math.hypot(e.clientX-p.x0,e.clientY-p.y0)>5)p.moved=true;
+  const cl=MG.cells[MG.sel];if(!cl)return;
+  if(MG.ptr.size===1&&p.moved&&MG.down===MG.sel){const k=c.width/c.getBoundingClientRect().width;mgPan(cl,dx*k,dy*k);mgReq()}
+  else if(MG.ptr.size===2&&MG.pz){const v=[...MG.ptr.values()],d=Math.hypot(v[0].x-v[1].x,v[0].y-v[1].y)||1;cl.z=mgClamp(MG.pz.z*d/MG.pz.d,1,4);mgPan(cl,0,0);mgZUI();mgReq()}});
+ const up=e=>{const p=MG.ptr.get(e.pointerId);MG.ptr.delete(e.pointerId);if(!p)return;if(MG.ptr.size<2)MG.pz=null;
+  if(MG.ptr.size===0){const i=MG.down;if(!p.moved&&!MG.multi&&MG.down!==-2){if(i>=0&&!MG.cells[i])mgPick(i);else if(i<0){MG.sel=-1;mgSelUI();mgReq()}}MG.multi=false}};
+ c.addEventListener('pointerup',up);c.addEventListener('pointercancel',up);
+ c.addEventListener('wheel',e=>{const i=mgHit(e);if(i<0)return;e.preventDefault();if(MG.sel!==i){MG.sel=i;mgSelUI()}const cl=MG.cells[i];if(!cl)return;
+  cl.z=mgClamp(cl.z*(e.deltaY<0?1.08:1/1.08),1,4);mgPan(cl,0,0);mgZUI();mgReq()},{passive:false})}
+
+/* Enregistrement */
+async function mgSave(){const n=MGL[MG.lay].n,miss=MG.cells.slice(0,n).filter(c=>!c).length;
+ if(miss){toast(miss===1?'Il reste 1 case vide':'Il reste '+miss+' cases vides');return}
+ const f=MGF[MG.fmt],ar=f[1]/f[2],L=MGS[MG.size],W=Math.round(ar>=1?L:L*ar),H=Math.round(ar>=1?L/ar:L);
+ openDlg('Montage','Création du montage…');progress(.4);await tick();await tick();
+ try{const c=mk(W,H);mgDraw(c,{full:true});const b=await toBlob(c,'image/jpeg',.93);showResult('Ton montage',b,'montage-nvz-'+Date.now().toString(36).slice(-5)+'.jpg','img')}
+ catch(err){openDlg('Montage','Création impossible : essaie une taille plus petite.');btns([closeBtn])}}
+
+function mgOpen(){if($('expd').open)$('expd').close();MG.on=true;$('mtg').hidden=false;mgSync();mgFit()}
+function mgClose(){MG.on=false;$('mtg').hidden=true;MG.ptr.clear();MG.swap=false}
+function mgInit(){
+ $('mont').onclick=mgOpen;$('mont2').onclick=mgOpen;$('mgx').onclick=mgClose;$('mgsave').onclick=mgSave;
+ mgGestures();if(window.ResizeObserver)new ResizeObserver(()=>{if(MG.on)mgFit()}).observe($('mgstage'));window.addEventListener('resize',()=>{if(MG.on)mgFit()});
+ $('mgtabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;MG.tab=b.dataset.t;mgBuild()});
+ $('mgsz').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;MG.size=+b.dataset.i;mgBuild()});
+ [['mggap','gap'],['mgmar','mar'],['mgrad','rad']].forEach(a=>$(a[0]).addEventListener('input',e=>{MG[a[1]]=+e.target.value;$(a[0]+'o').textContent=e.target.value;fillPct(e.target);mgReq()}));
+ $('mgz').addEventListener('input',e=>{const cl=MG.cells[MG.sel];if(!cl)return;cl.z=+e.target.value/100;mgPan(cl,0,0);$('mgzo').textContent=e.target.value+' %';fillPct(e.target);mgReq()});
+ $('mgadd').onclick=()=>mgPick(-1);$('mgcur').onclick=mgCur;$('mgchg').onclick=()=>{if(MG.sel>=0)mgPick(MG.sel)};
+ $('mgswap').onclick=()=>{MG.swap=!MG.swap;if(MG.swap)toast('Touche la case avec laquelle échanger');mgSelUI();mgReq()};
+ $('mgctr').onclick=()=>{const cl=MG.cells[MG.sel];if(!cl)return;cl.z=1;cl.ox=0;cl.oy=0;mgZUI();mgReq()};
+ $('mgdel').onclick=()=>{if(MG.sel<0)return;MG.cells[MG.sel]=null;MG.swap=false;mgSelUI();mgReq()};
+ let mgClr=0;$('mgclear').onclick=()=>{const b=$('mgclear');if(!mgClr){b.textContent='Confirmer : tout vider';mgClr=setTimeout(()=>{mgClr=0;b.textContent='Tout vider'},3000);return}clearTimeout(mgClr);mgClr=0;b.textContent='Tout vider';MG.cells.fill(null);MG.sel=-1;MG.swap=false;mgSync()};
+ $('mglook').onchange=async e=>{MG.look=e.target.checked;const list=MG.cells.filter(Boolean);if(!list.length)return;openDlg('Montage','Application du rendu…');
+  for(let i=0;i<list.length;i++){progress(i/list.length);await tick();try{mgBake(list[i])}catch(err){}}dlg.close();mgReq()};
+ $('mgin').onchange=e=>{const fs=[...e.target.files].filter(f=>/^image\//.test(f.type));e.target.value='';const at=MG.target;MG.target=-1;if(fs.length)mgAdd(fs,at)};
+ document.addEventListener('keydown',e=>{if(!MG.on||dlg.open)return;if(e.key==='Escape'){e.preventDefault();mgClose()}else if((e.ctrlKey||e.metaKey)&&/^[sS]$/.test(e.key)){e.preventDefault();mgSave()}e.stopImmediatePropagation()},true)}
+mgInit();
 /* Démarrage */
 document.querySelectorAll('input[type=range]').forEach(fillPct);
 setImage(sample(),true);renderFavs();
