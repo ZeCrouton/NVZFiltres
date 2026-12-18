@@ -1,5 +1,5 @@
 /* NVZ Filtres – service worker : appli installable, hors ligne, et réception de photos via « Partager ». */
-const CACHE = 'nvz-app-v12';
+const CACHE = 'nvz-app-v13';
 const BASE = new URL('./', self.location).href;
 const CORE = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 
@@ -39,7 +39,7 @@ self.addEventListener('fetch', e => {
   e.respondWith((async () => {
     const c = await caches.open(CACHE);
     try {
-      const res = await fetch(req);
+      const res = await fetch(req, { cache: 'no-cache' });
       if (res.ok && res.type === 'basic') c.put(req, res.clone());
       return res;
     } catch (err) {

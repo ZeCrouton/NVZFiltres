@@ -397,6 +397,7 @@ mark{background:var(--acc);color:var(--acc-ink);border-radius:4px;padding:0 2px}
 .mtg .ctl output{min-width:3.2em}
 @media(min-width:861px){.mtg .mgpanel{max-height:none}.mtg .mgstage{padding:10px 24px}}
 @media(max-height:620px){.mtg .mghint{display:none}.mtg .mgpanel{max-height:52vh}}
+.upd{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom));z-index:30;box-shadow:0 8px 30px rgba(0,0,0,.45)}
 </style>
 </head>
 <body>
@@ -592,7 +593,7 @@ mark{background:var(--acc);color:var(--acc-ink);border-radius:4px;padding:0 2px}
   <label class="switch">Mode sombre<input type="checkbox" id="dark" checked></label>
   <label class="switch">Ligne avant / après au démarrage<input type="checkbox" id="splitOn" checked></label>
   <p class="hint" id="ver"></p>
-  <div class="row"><button class="btn" id="sethelp">Aide et astuces</button><button class="btn acc" id="setclose">Fermer</button></div>
+  <div class="row"><button class="btn" id="updbtn">Mise à jour</button><button class="btn" id="sethelp">Aide et astuces</button><button class="btn acc" id="setclose">Fermer</button></div>
 </dialog>
 <dialog id="helpd" aria-labelledby="helpt">
   <div class="hhead">
@@ -3200,6 +3201,15 @@ function mgInit(){
  $('mgin').onchange=e=>{const fs=[...e.target.files].filter(f=>/^image\//.test(f.type));e.target.value='';const at=MG.target;MG.target=-1;if(fs.length)mgAdd(fs,at)};
  document.addEventListener('keydown',e=>{if(!MG.on||dlg.open)return;if(e.key==='Escape'){e.preventDefault();mgClose()}else if((e.ctrlKey||e.metaKey)&&/^[sS]$/.test(e.key)){e.preventDefault();mgSave()}e.stopImmediatePropagation()},true)}
 mgInit();
+/* Mise à jour de l'app installée (pas de bouton « actualiser ») : on compare la version du site à chaque retour dans l'app */
+(()=>{let cur='',last=0;if(NA)$('updbtn').hidden=true;
+ const tag=async()=>{try{const r=await fetch('index.html',{cache:'no-cache'});return r.ok?(r.headers.get('etag')||r.headers.get('last-modified')||''):''}catch(err){return ''}};
+ const show=()=>{if($('upd'))return;const b=document.createElement('button');b.id='upd';b.className='btn acc upd';b.textContent='Nouvelle version · Mettre à jour';b.onclick=()=>location.reload();document.body.append(b)};
+ const check=async force=>{if(!force&&Date.now()-last<60000)return false;last=Date.now();const t=await tag();if(!t)return false;if(!cur){cur=t;return false}if(t!==cur){show();return true}return false};
+ $('updbtn').onclick=async()=>{if(location.protocol!=='https:'){toast('Disponible dans l\'app installée');return}const n=await check(true);if(n){$('setd').close();toast('Nouvelle version prête')}else toast('Tu as déjà la dernière version')};
+ if(NA||window.claude||location.protocol!=='https:')return;
+ tag().then(t=>{cur=t});
+ document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')check(false)})})();
 /* Démarrage */
 document.querySelectorAll('input[type=range]').forEach(fillPct);
 setImage(sample(),true);renderFavs();
@@ -3215,7 +3225,7 @@ try{if(!localStorage.getItem('nvz-tip2')){setTimeout(()=>toast('Glisse la ligne 
  if(keys.length){const r=await c.match(keys[0]),b=await r.blob();load(new File([b],decodeURIComponent(r.headers.get('x-name')||'photo.jpg'),{type:b.type||'image/jpeg'}));
   if(keys.length>1)setTimeout(()=>toast(keys.length+' photos reçues : la première est ouverte, « Enregistrer » puis « Lot de photos » pour les autres'),600)}
  history.replaceState(null,'',location.pathname)}catch(err){}})();
-try{if('serviceWorker' in navigator&&!window.claude&&!NA&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(err){}
+try{if('serviceWorker' in navigator&&!window.claude&&!NA&&location.protocol==='https:')navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).catch(()=>{})}catch(err){}
 
 }
 </script>
