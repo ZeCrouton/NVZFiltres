@@ -399,7 +399,7 @@ mark{background:var(--acc);color:var(--acc-ink);border-radius:4px;padding:0 2px}
 .mtg [hidden]{display:none!important}
 .mtg input[type=text]{flex:1 1 140px;min-width:0;min-height:44px;padding:0 14px;border-radius:14px;border:1px solid var(--edge);background:var(--glass);color:var(--ink);font-weight:600;font-size:var(--fs-b);font-family:inherit}
 .mtg #mgemo .chip{min-width:44px;justify-content:center;font-size:20px;padding:0 8px}
-.mtg #mgfx,.mtg #mgemo,.mtg #mgshp{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+.mtg #mgpp,.mtg #mgef,.mtg #mgcf,.mtg #mgtpl,.mtg #mgemo,.mtg #mgshp{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
 .mtg #mgsel .row .btn{flex:1 1 auto}
 @media(min-width:861px){.mtg .mgpanel{max-height:none}.mtg .mgstage{padding:10px 24px}}
 @media(max-height:620px){.mtg .mghint{display:none}.mtg .mgpanel{max-height:52vh}}
@@ -635,6 +635,9 @@ mark{background:var(--acc);color:var(--acc-ink);border-radius:4px;padding:0 2px}
       <button data-t="lay" aria-pressed="true">Disposition</button><button data-t="fmt" aria-pressed="false">Format</button><button data-t="frm" aria-pressed="false">Cadres</button><button data-t="pho" aria-pressed="false">Photos</button><button data-t="txt" aria-pressed="false">Texte</button>
     </div>
     <div class="mgpane" data-p="lay">
+      <p class="hint">Modèles</p>
+      <div class="chips scroll" id="mgtpl" role="group" aria-label="Modèles de montage"></div>
+      <div class="row"><button class="btn" id="mgalay" title="Choisit la disposition qui recadre le moins tes photos">Disposition auto</button><button class="btn" id="mgsurp" title="Tire au hasard une disposition et un style">Surprends-moi</button></div>
       <div class="chips scroll" id="mgcount" role="radiogroup" aria-label="Nombre de photos"></div>
       <div class="mglays" id="mglays" role="radiogroup" aria-label="Disposition"></div>
       <p class="hint" id="mgdh"></p>
@@ -650,6 +653,9 @@ mark{background:var(--acc);color:var(--acc-ink);border-radius:4px;padding:0 2px}
       <div class="ctl"><label for="mgmar">Marge</label><input type="range" id="mgmar" min="0" max="80" value="16"><output id="mgmaro">16</output></div>
       <div class="ctl"><label for="mgrad">Arrondi</label><input type="range" id="mgrad" min="0" max="100" value="0"><output id="mgrado">0</output></div>
       <div class="ctl"><label for="mgsh">Ombre</label><input type="range" id="mgsh" min="0" max="100" value="0"><output id="mgsho">0</output></div>
+      <p class="hint">Style des photos</p><div class="chips scroll" id="mgcf" role="radiogroup" aria-label="Style des photos"></div>
+      <label class="switch">Ruban adhésif<input type="checkbox" id="mgtape"></label>
+      <label class="switch">Texture papier<input type="checkbox" id="mgpaper"></label>
       <div id="mgshpw"><p class="hint">Forme des cases</p><div class="chips scroll" id="mgshp" role="radiogroup" aria-label="Forme des cases"></div></div>
       <p class="hint">Fond</p>
       <div class="seg" id="mgbg" role="radiogroup" aria-label="Fond"><button data-b="solid" aria-pressed="true">Uni</button><button data-b="grad" aria-pressed="false">Dégradé</button><button data-b="blur" aria-pressed="false">Photo floue</button></div>
@@ -659,12 +665,15 @@ mark{background:var(--acc);color:var(--acc-ink);border-radius:4px;padding:0 2px}
     </div>
     <div class="mgpane" data-p="pho" hidden>
       <div class="row"><button class="btn" id="mgadd" title="Ajouter des photos de ta galerie">Ajouter</button><button class="btn" id="mgcur" title="Ajouter la photo en cours de retouche, avec ses effets">Photo en cours</button></div>
+      <div class="row"><button class="btn" id="mgsmart" title="Recentre chaque photo sur son sujet">Cadrage intelligent</button></div>
       <label class="switch">Appliquer mon rendu actuel aux photos<input type="checkbox" id="mglook"></label>
       <div id="mgsel" hidden>
         <p class="hint" id="mgselt">Case 1</p>
         <div class="ctl"><label for="mgz">Zoom</label><input type="range" id="mgz" min="100" max="400" value="100"><output id="mgzo">100 %</output></div>
         <div class="row"><button class="btn" id="mgrot">Pivoter</button><button class="btn" id="mgflip">Miroir</button></div>
-        <div class="chips scroll" id="mgfx" role="radiogroup" aria-label="Filtre de la photo"></div>
+        <p class="hint">Filtre de cette photo</p><div class="chips scroll" id="mgpp" role="radiogroup" aria-label="Filtre de la photo"></div>
+        <p class="hint">Effet de cette photo</p><div class="chips scroll" id="mgef" role="radiogroup" aria-label="Effet de la photo"></div>
+        <div class="row"><button class="btn" id="mgall">Appliquer à toutes les cases</button></div>
         <div class="row"><button class="btn" id="mgchg">Changer</button><button class="btn" id="mgswap" aria-pressed="false">Échanger</button><button class="btn" id="mgctr">Recentrer</button><button class="btn" id="mgdel">Retirer</button></div>
       </div>
       <div class="row"><button class="btn" id="mgclear">Tout vider</button></div>
@@ -2575,7 +2584,7 @@ const TABS={
  dessin:['Dessine à main levée sur ta photo.',['Choisis l\'outil : Stylo, Surligneur ou Néon.','Choisis la couleur et l\'épaisseur.','Dessine avec le doigt. La Gomme efface un trait en le touchant.','« Dessin derrière le sujet » : ton dessin passe derrière la personne.'],'« Annuler le dernier trait » ou le bouton Annuler du haut pour revenir en arrière.'],
  ambiance:['Copie les couleurs d\'une photo que tu aimes.',['Touche « Choisir un modèle » et prends une photo dont tu aimes les couleurs.','Ses couleurs et sa lumière passent sur ta photo.','Règle la Force, ou « Retirer » le modèle.'],'Marche très bien avec un coucher de soleil, une affiche de film ou une photo de vacances.'],
  cadre:['Format pour les réseaux et cadres façon tirage.',['Format : Carré 1:1, Portrait 4:5, Story 9:16, Paysage 16:9.','Cadre : Polaroid, Pellicule 35 mm, Photomaton, Timbre-poste.','Polaroid : écris ta légende en dessous.'],'Story 9:16 est idéal pour Instagram et WhatsApp en plein écran.'],
- montage:['Réunis plusieurs photos avec des cadres de séparation.',['Touche « Créer un montage ».','Choisis le nombre de photos, la disposition (grille, mosaïque, bandes obliques…) et le format (Carré, Story, Paysage…).','Règle Séparation, Marge, Arrondi et la couleur du cadre.','Touche une case pour y mettre une photo, glisse pour la cadrer, pince pour zoomer.','Tire les poignées blanches entre les photos pour agrandir ou réduire une case ; maintiens une photo puis dépose-la sur une autre pour les échanger.'],'« Photo en cours » ajoute la photo de l\'éditeur avec ses effets ; « Appliquer mon rendu actuel » passe ton filtre à toutes les photos. Dans « Photos », chaque case peut être pivotée, inversée et avoir son propre filtre. L\'onglet Texte ajoute du texte et des autocollants. Ton montage est gardé en brouillon sur l\'appareil.'],
+ montage:['Réunis plusieurs photos avec des cadres de séparation.',['Touche « Créer un montage ».','Choisis le nombre de photos, la disposition (grille, mosaïque, bandes obliques…) et le format (Carré, Story, Paysage…).','Règle Séparation, Marge, Arrondi et la couleur du cadre.','Touche une case pour y mettre une photo, glisse pour la cadrer, pince pour zoomer.','Tire les poignées blanches entre les photos pour agrandir ou réduire une case ; maintiens une photo puis dépose-la sur une autre pour les échanger.','Les modèles (Polaroid, Pellicule, Carte postale, Scrapbook…) règlent tout d\'un coup ; « Disposition auto » choisit la grille qui recadre le moins tes photos.'],'« Photo en cours » ajoute la photo de l\'éditeur avec ses effets ; « Appliquer mon rendu actuel » passe ton filtre à toutes les photos. Dans « Photos », chaque case peut être pivotée, inversée et avoir son propre filtre et son propre effet de l\'app. L\'onglet Texte ajoute du texte et des autocollants. Ton montage est gardé en brouillon sur l\'appareil.'],
  recettes:['Garde et partage tes réglages.',['Le code en haut résume tous tes réglages : « Copier » pour l\'envoyer à quelqu\'un.','Colle un code NVZ reçu, puis « Appliquer ».','« Garder en favori » pour le retrouver en un toucher.'],'Une recette s\'applique à n\'importe quelle photo : pratique pour garder le même style partout.'],
  creations:['GIF, vidéo, planche-contact, montage, plusieurs photos d\'un coup.',['Montage : plusieurs photos réunies dans un seul cadre, avec des séparations (onglet Montage en bas).','GIF ou vidéo : ta photo animée (Glitch, VHS, Néon, Kaléidoscope bougent vraiment).','Planche-contact : ta photo avec 9 effets, sur une seule image.','Lot de photos : ta recette appliquée à plusieurs photos (60 max), dans un fichier zip.'],'« Tout réinitialiser » remet la photo comme à l\'ouverture.']
 };
@@ -3097,11 +3106,18 @@ const MGL=[
  {n:8,nm:'Grille 4×2',c:mgGrid(4,2)},{n:8,nm:'Grille 2×4',c:mgGrid(2,4)},{n:8,nm:'3 + 2 + 3',c:mgRows([3,2,3])},
  {n:9,nm:'Grille 3×3',c:mgGrid(3,3)},{n:9,nm:'2 + 3 + 4',c:mgRows([2,3,4])},{n:9,nm:'4 + 2 + 3',c:mgRows([4,2,3])}
 ];
-const MGX=[['Aucun',''],['N&B','grayscale(1)'],['Sépia','sepia(.85)'],['Vif','saturate(1.7) contrast(1.05)'],['Froid','hue-rotate(14deg) saturate(1.1)'],['Chaud','sepia(.35) saturate(1.35) hue-rotate(-10deg)'],['Fondu','contrast(.85) brightness(1.08) saturate(.8)'],['Contraste','contrast(1.35) saturate(1.1)']];
-const MGXOK=(()=>{try{return 'filter' in CanvasRenderingContext2D.prototype}catch(err){return false}})();
+const MGCF=['Aucun','Polaroid','Bords déchirés','Pellicule','Scrapbook'],MGSC=[-.07,.05,-.03,.085,-.08,.035,.07,-.05,.02];
 const MGSH=['Carré','Ovale','Losange','Hexagone','Cœur'];
 const MGE=['❤️','⭐','✨','🌸','🌿','☀️','🌙','🔥','🎉','📍','😊','👑','🌈','🏖️','🎂','💍'];
-const MG={on:false,fmt:0,lay:MGL.findIndex(l=>l.n===4),gap:16,mar:16,rad:0,col:'#ffffff',col2:'#f6d5d9',bg:'solid',sh:0,shp:0,rects:null,sel:-1,swap:false,look:false,size:1,cells:Array(9).fill(null),tab:'lay',G:null,raf:0,ptr:new Map(),down:-1,multi:false,pz:null,target:-1,txt:[],tsel:-1,tdrag:null,drag:null,edge:null,lp:0,rdy:false,rst:false};
+const MG={on:false,fmt:0,lay:MGL.findIndex(l=>l.n===4),gap:16,mar:16,rad:0,col:'#ffffff',col2:'#f6d5d9',bg:'solid',sh:0,shp:0,rects:null,sel:-1,swap:false,look:false,size:1,cells:Array(9).fill(null),tab:'lay',G:null,raf:0,ptr:new Map(),down:-1,multi:false,pz:null,target:-1,txt:[],tsel:-1,tdrag:null,drag:null,cf:0,tape:false,paper:false,edge:null,lp:0,rdy:false,rst:false};
+const MGT=[
+ {nm:'Polaroid',n:4,lay:'Grille 2×2',fmt:0,gap:34,mar:40,col:'#f3ece0',sh:45,cf:1,paper:true},
+ {nm:'Pellicule',n:3,lay:'3 lignes',fmt:5,gap:14,mar:22,col:'#111111',cf:3},
+ {nm:'Planche contact',n:6,lay:'Grille 3×2',fmt:4,gap:10,mar:40,col:'#161616',pp:1,txt:[{t:'PLANCHE CONTACT',e:false,x:.5,y:.965,s:3.4,c:'#e8e8e8',o:false}]},
+ {nm:'Carte postale',n:2,lay:'Grande + petite',fmt:4,gap:26,mar:70,col:'#e8dcc6',sh:35,cf:2,tape:true,paper:true,txt:[{t:'Bons baisers de…',e:false,x:.5,y:.962,s:4.6,c:'#3b2f26',o:false}]},
+ {nm:'Story avec titre',n:3,lay:'3 lignes',fmt:2,gap:20,mar:40,col:'#f6d5d9',col2:'#14233f',bg:'grad',sh:25,txt:[{t:'Titre',e:false,x:.5,y:.07,s:11,c:'#ffffff',o:true}]},
+ {nm:'Scrapbook',n:4,lay:'Grille 2×2',fmt:0,gap:10,mar:60,col:'#efe6d6',sh:30,cf:4,tape:true,paper:true}
+];
 const mgClamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const mgLum=h=>{const n=parseInt(h.slice(1),16);return((n>>16)&255)*.299+((n>>8)&255)*.587+(n&255)*.114};
 const mgHex=(h,s,l)=>{const a=s*Math.min(l,1-l),f=n=>{const k=(n+h/30)%12;return Math.round(255*(l-a*Math.max(-1,Math.min(k-3,9-k,1))))};return'#'+[f(0),f(8),f(4)].map(v=>v.toString(16).padStart(2,'0')).join('')};
@@ -3109,13 +3125,24 @@ const mgHsl=(r,g,b)=>{r/=255;g/=255;b/=255;const M=Math.max(r,g,b),n=Math.min(r,
 const mgRects=()=>{const R=MG.rects||MGL[MG.lay].c;return R.some(c=>c.p)?null:R};
 
 /* Géométrie : chaque case en pixels (rectangle arrondi, forme ou polygone) */
-function mgGeo(W,H,li,gp,mr,rd,rc,sp){const s=Math.min(W,H),g=gp*s/1000,m=mr*s/1000,ix=m,iy=m,iw=W-2*m,ih=H-2*m,E=1e-4;
- return (rc||MGL[li].c).map(c=>{
+function mgGeo(W,H,li,gp,mr,rd,rc,sp,cf){const s=Math.min(W,H),g=gp*s/1000,m=mr*s/1000,ix=m,iy=m,iw=W-2*m,ih=H-2*m,E=1e-4;
+ return (rc||MGL[li].c).map((c,ci)=>{
   if(c.p){const p=c.p.map(a=>[ix+a[0]*iw,iy+a[1]*ih]),xs=p.map(a=>a[0]),ys=p.map(a=>a[1]),x0=Math.min(...xs),y0=Math.min(...ys);
    return{poly:true,p,bx:x0,by:y0,bw:Math.max(...xs)-x0,bh:Math.max(...ys)-y0,r:0}}
   const x=c[0],y=c[1],w=c[2],h=c[3],l=x<E?0:g/2,t=y<E?0:g/2,r=x+w>1-E?0:g/2,b=y+h>1-E?0:g/2,
    bx=ix+x*iw+l,by=iy+y*ih+t,bw=Math.max(2,w*iw-l-r),bh=Math.max(2,h*ih-t-b);
-  return{poly:false,shape:sp||0,p:[[bx,by],[bx+bw,by],[bx+bw,by+bh],[bx,by+bh]],bx,by,bw,bh,r:Math.min(bw,bh)/2*rd/100}})}
+  const q={poly:false,shape:sp||0,p:[[bx,by],[bx+bw,by],[bx+bw,by+bh],[bx,by+bh]],bx,by,bw,bh,r:0};
+  if(cf)mgCardize(q,cf,ci);q.r=Math.min(q.bw,q.bh)/2*rd/100;return q})}
+/* Style de photo : carte blanche (Polaroid, Scrapbook incliné), papier déchiré, bande de pellicule */
+function mgCardize(q,cf,i){const X=q.bx,Y=q.by,w=q.bw,h=q.bh,m=Math.min(w,h);q.kind=cf;
+ if(cf===4){const k=1.08,cw=w*k,ch=h*k,cx=X+w/2,cy=Y+h/2,b=Math.min(cw,ch)*.045,ex=Math.min(cw,ch)*.07;q.cd={x:cx-cw/2,y:cy-ch/2,w:cw,h:ch};q.rot=MGSC[i%9];
+  q.bx=q.cd.x+b;q.by=q.cd.y+b;q.bw=Math.max(2,cw-2*b);q.bh=Math.max(2,ch-2*b-ex);
+  const c=Math.cos(q.rot),sn=Math.sin(q.rot);q.p=[[q.cd.x,q.cd.y],[q.cd.x+cw,q.cd.y],[q.cd.x+cw,q.cd.y+ch],[q.cd.x,q.cd.y+ch]].map(a=>{const dx=a[0]-cx,dy=a[1]-cy;return[cx+dx*c-dy*sn,cy+dx*sn+dy*c]});return}
+ q.cd={x:X,y:Y,w,h};
+ if(cf===1){const b=m*.045,ex=m*.12;q.bx=X+b;q.by=Y+b;q.bw=Math.max(2,w-2*b);q.bh=Math.max(2,h-2*b-ex)}
+ else if(cf===2){const b=m*.03;q.bx=X+b;q.by=Y+b;q.bw=Math.max(2,w-2*b);q.bh=Math.max(2,h-2*b)}
+ else if(cf===3){const f=m*.11;q.fh=f;if(w>=h){q.by=Y+f;q.bh=Math.max(2,h-2*f)}else{q.bx=X+f;q.bw=Math.max(2,w-2*f)}}}
+
 function mgPath(x,q){x.beginPath();
  if(q.poly){q.p.forEach((a,i)=>i?x.lineTo(a[0],a[1]):x.moveTo(a[0],a[1]));x.closePath();return}
  const X=q.bx,Y=q.by,w=q.bw,h=q.bh,sp=q.shape||0;
@@ -3135,6 +3162,28 @@ function mgSep(x,G,W,H,m,g,col){if(!G.some(q=>q.poly))return;x.save();x.beginPat
  G.forEach(q=>{if(!q.poly)return;const p=q.p;for(let k=0;k<p.length;k++){const a=p[k],b=p[(k+1)%p.length];
   const edge=(near(a[0],L)&&near(b[0],L))||(near(a[0],R)&&near(b[0],R))||(near(a[1],T)&&near(b[1],T))||(near(a[1],B)&&near(b[1],B));
   if(!edge){x.beginPath();x.moveTo(a[0],a[1]);x.lineTo(b[0],b[1]);x.stroke()}}});x.restore()}
+
+function mgJag(x,X,Y,w,h,sd,a){const hs=n=>{const v=Math.sin(sd*12.9898+n*78.233)*43758.5453;return v-Math.floor(v)-.5},st=Math.max(a*2.4,5),pts=[];let n=0;
+ const side=(x0,y0,x1,y1,nx,ny)=>{const L=Math.hypot(x1-x0,y1-y0),c=Math.max(2,Math.round(L/st));for(let i=0;i<c;i++){const t=i/c,j=hs(n++)*a*2;pts.push([x0+(x1-x0)*t+nx*j,y0+(y1-y0)*t+ny*j])}};
+ side(X,Y,X+w,Y,0,1);side(X+w,Y,X+w,Y+h,-1,0);side(X+w,Y+h,X,Y+h,0,-1);side(X,Y+h,X,Y,1,0);
+ x.beginPath();pts.forEach((p,i)=>i?x.lineTo(p[0],p[1]):x.moveTo(p[0],p[1]));x.closePath()}
+function mgCard(x,q,i,s){const c=q.cd;x.save();
+ if(q.kind===3){x.fillStyle='#0d0d0f';x.fillRect(c.x,c.y,c.w,c.h);const f=q.fh,hor=c.w>=c.h,L=hor?c.w:c.h,n=Math.max(1,Math.floor(L/(f*1.5))),gap=L/n;x.fillStyle='#e9e6dd';
+  for(let k=0;k<n;k++){const p=gap*(k+.5),hw=f*.5,hh=f*.58,r=f*.12;
+   const dr=(X,Y,W,H)=>{x.beginPath();x.roundRect?x.roundRect(X,Y,W,H,r):x.rect(X,Y,W,H);x.fill()};
+   if(hor){dr(c.x+p-hw/2,c.y+(f-hh)/2,hw,hh);dr(c.x+p-hw/2,c.y+c.h-f+(f-hh)/2,hw,hh)}else{dr(c.x+(f-hh)/2,c.y+p-hw/2,hh,hw);dr(c.x+c.w-f+(f-hh)/2,c.y+p-hw/2,hh,hw)}}}
+ else if(q.kind===2){mgJag(x,c.x,c.y,c.w,c.h,i+1,Math.min(c.w,c.h)*.012);x.fillStyle='#fbfaf6';x.shadowColor='rgba(0,0,0,.35)';x.shadowBlur=s*.006;x.shadowOffsetY=s*.002;x.fill()}
+ else{if(q.kind===4){x.shadowColor='rgba(0,0,0,.4)';x.shadowBlur=s*.02;x.shadowOffsetY=s*.008}x.fillStyle='#fff';x.fillRect(c.x,c.y,c.w,c.h)}
+ x.restore()}
+function mgRot(x,q){if(!q.rot)return;const c=q.cd,cx=c.x+c.w/2,cy=c.y+c.h/2;x.translate(cx,cy);x.rotate(q.rot);x.translate(-cx,-cy)}
+function mgOutline(x,q){if(q.cd){x.beginPath();x.rect(q.cd.x,q.cd.y,q.cd.w,q.cd.h)}else mgPath(x,q)}
+function mgTape(x,G){G.forEach((q,i)=>{if(!MG.cells[i])return;const c=q.cd||{x:q.bx,y:q.by,w:q.bw,h:q.bh},m=Math.min(c.w,c.h);if(m<30)return;x.save();
+  const cx=c.x+c.w/2;if(q.rot)mgRot(x,q);const tw=m*.36,th=m*.085;x.translate(cx,c.y+th*.15);x.rotate((((i*7)%5)-2)*.035);
+  x.shadowColor='rgba(0,0,0,.25)';x.shadowBlur=m*.01;x.shadowOffsetY=m*.004;x.fillStyle='rgba(255,238,170,.8)';x.fillRect(-tw/2,-th/2,tw,th);
+  x.shadowColor='transparent';x.fillStyle='rgba(255,255,255,.2)';x.fillRect(-tw/2,-th/2,tw,th*.35);x.restore()})}
+let mgPT=null;
+function mgPaper(x,W,H,s){if(!mgPT){const t=mk(128,128),tx=t.getContext('2d'),d=tx.createImageData(128,128);let r=12345;for(let i=0;i<d.data.length;i+=4){r=(r*1103515245+12345)&0x7fffffff;d.data[i]=d.data[i+1]=d.data[i+2]=230+((r>>8)&25);d.data[i+3]=255}tx.putImageData(d,0,0);mgPT=t}
+ const k=Math.max(.5,s/700);x.save();x.globalCompositeOperation='multiply';x.globalAlpha=.5;x.scale(k,k);x.fillStyle=x.createPattern(mgPT,'repeat');x.fillRect(0,0,W/k,H/k);x.restore()}
 
 /* Fond : uni, dégradé ou photo floue */
 function mgBg(x,W,H){
@@ -3156,7 +3205,7 @@ function mgTxDraw(x,t,W,H,s,sel){x.save();const b=mgTxBox(x,t,W,H,s);x.textAlign
 function mgTxAt(px,py){const c=$('mgc'),x=c.getContext('2d'),W=c.width,H=c.height,s=Math.min(W,H);
  for(let i=MG.txt.length-1;i>=0;i--){const b=mgTxBox(x,MG.txt[i],W,H,s);if(Math.abs(px-b.cx)<=b.w/2&&Math.abs(py-b.cy)<=b.h/2)return i}return -1}
 function mgTxAdd(txt,e){if(MG.txt.length>=30){toast('30 éléments maximum');return}
- MG.txt.push({t:txt,e:!!e,x:.5,y:.3+(MG.txt.length*.13)%.5,s:e?16:9,c:'#ffffff',o:!e});MG.tsel=MG.txt.length-1;MG.sel=-1;MG.swap=false;MG.tab='txt';mgBuild();mgReq()}
+ MG.txt.push({t:txt,e:!!e,x:.5,y:.5,s:e?16:9,c:'#ffffff',o:!e});MG.tsel=MG.txt.length-1;MG.sel=-1;MG.swap=false;MG.tab='txt';mgBuild();mgReq()}
 
 /* Séparations déplaçables (cases rectangulaires) */
 function mgEdges(){const R=mgRects(),E=1e-4,o=[];if(!R)return o;
@@ -3175,28 +3224,29 @@ function mgEdgeMove(px,py){const E=MG.edge,c=$('mgc'),W=c.width,H=c.height,m=MG.
  const R=MG.rects;E.A.forEach(i=>{R[i][E.d]=p-R[i][E.a]});E.B.forEach(q=>{R[q[0]][E.a]=p;R[q[0]][E.d]=q[1]-p})}
 
 /* Dessin : aperçu (o.ui) ou export (o.full) */
-function mgDraw(c,o){const W=c.width,H=c.height,x=c.getContext('2d'),G=mgGeo(W,H,MG.lay,MG.gap,MG.mar,MG.rad,MG.rects,MG.shp),s=Math.min(W,H),g=MG.gap*s/1000,m=MG.mar*s/1000,poly=G.some(q=>q.poly);
+function mgDraw(c,o){const W=c.width,H=c.height,x=c.getContext('2d'),G=mgGeo(W,H,MG.lay,MG.gap,MG.mar,MG.rad,MG.rects,MG.shp,MG.cf),s=Math.min(W,H),g=MG.gap*s/1000,m=MG.mar*s/1000,poly=G.some(q=>q.poly);
  x.imageSmoothingEnabled=true;x.imageSmoothingQuality='high';mgBg(x,W,H);
  const lay=MG.sh>0||(poly&&g>0&&MG.bg!=='solid'),L=lay?mk(W,H):null,lx=lay?L.getContext('2d'):x;
  if(lay){lx.imageSmoothingEnabled=true;lx.imageSmoothingQuality='high'}
- G.forEach((q,i)=>{const cl=MG.cells[i];lx.save();mgPath(lx,q);lx.clip();
+ G.forEach((q,i)=>{const cl=MG.cells[i];lx.save();if(q.rot)mgRot(lx,q);if(q.cd)mgCard(lx,q,i,s);lx.save();mgPath(lx,q);lx.clip();
   if(cl){const im=o.full?cl.src:cl.prev,iw=im.width,ih=im.height,k=Math.max(q.bw/iw,q.bh/ih)*cl.z,dw=iw*k,dh=ih*k;
    lx.drawImage(im,q.bx+(q.bw-dw)/2+cl.ox*(dw-q.bw)/2,q.by+(q.bh-dh)/2+cl.oy*(dh-q.bh)/2,dw,dh)}
   else if(o.ui){const cx=q.bx+q.bw/2,cy=q.by+q.bh/2,u=Math.min(q.bw,q.bh)*.14;lx.fillStyle='rgba(127,127,127,.32)';lx.fillRect(q.bx,q.by,q.bw,q.bh);
    lx.strokeStyle='rgba(255,255,255,.9)';lx.lineWidth=Math.max(2,u*.24);lx.lineCap='round';lx.beginPath();lx.moveTo(cx-u,cy);lx.lineTo(cx+u,cy);lx.moveTo(cx,cy-u);lx.lineTo(cx,cy+u);lx.stroke()}
-  lx.restore()});
+  lx.restore();lx.restore()});
  if(g>0&&poly){if(lay){lx.globalCompositeOperation='destination-out';mgSep(lx,G,W,H,m,g,'#000');lx.globalCompositeOperation='source-over'}else mgSep(x,G,W,H,m,g,MG.col)}
  if(lay){x.save();if(MG.sh>0){const b=MG.sh/100*s*.045;x.shadowColor='rgba(0,0,0,.55)';x.shadowBlur=b;x.shadowOffsetY=b*.35}x.drawImage(L,0,0);x.restore()}
+  if(MG.tape)mgTape(x,G);if(MG.paper)mgPaper(x,W,H,s);
  MG.txt.forEach((t,i)=>mgTxDraw(x,t,W,H,s,o.ui&&i===MG.tsel));
  if(o.ui)mgOver(x,G,W,H,s,m);
  return G}
 function mgOver(x,G,W,H,s,m){const acc=getComputedStyle(document.documentElement).getPropertyValue('--acc').trim()||'#ff9a62',k=W/(parseFloat($('mgc').style.width)||W);
- if(MG.sel>=0&&G[MG.sel]){x.save();x.lineJoin='round';mgPath(x,G[MG.sel]);const lw=Math.max(3,s/150);x.lineWidth=lw;x.strokeStyle=acc;if(MG.swap)x.setLineDash([lw*3,lw*2]);x.stroke();x.restore()}
+ if(MG.sel>=0&&G[MG.sel]){x.save();x.lineJoin='round';mgRot(x,G[MG.sel]);mgOutline(x,G[MG.sel]);const lw=Math.max(3,s/150);x.lineWidth=lw;x.strokeStyle=acc;if(MG.swap)x.setLineDash([lw*3,lw*2]);x.stroke();x.restore()}
  if(!MG.drag&&MG.tsel<0){const iw=W-2*m,ih=H-2*m;
   mgEdges().forEach(ed=>{const p=ed.v?[m+ed.e*iw,m+(ed.a0+ed.a1)/2*ih]:[m+(ed.a0+ed.a1)/2*iw,m+ed.e*ih],L=12*k,T=3.5*k;
    x.save();x.translate(p[0],p[1]);if(!ed.v)x.rotate(Math.PI/2);x.beginPath();x.rect(-T,-L,2*T,2*L);x.fillStyle='rgba(255,255,255,.92)';x.fill();x.lineWidth=k;x.strokeStyle='rgba(0,0,0,.5)';x.stroke();x.restore()})}
  if(MG.drag){const f=MG.drag.from,t=mgHitXY(MG.drag.x,MG.drag.y);
-  if(t>=0&&t!==f&&G[t]){x.save();mgPath(x,G[t]);x.lineWidth=Math.max(4,s/110);x.strokeStyle=acc;x.stroke();x.restore()}
+  if(t>=0&&t!==f&&G[t]){x.save();mgRot(x,G[t]);mgOutline(x,G[t]);x.lineWidth=Math.max(4,s/110);x.strokeStyle=acc;x.stroke();x.restore()}
   const cl=MG.cells[f];if(cl){const S=s*.22,im=cl.prev,k2=Math.max(S/im.width,S/im.height),X=MG.drag.x-S/2,Y=MG.drag.y-S/2;
    x.save();x.shadowColor='rgba(0,0,0,.5)';x.shadowBlur=S*.15;x.fillStyle='#fff';x.fillRect(X,Y,S,S);x.shadowColor='transparent';x.beginPath();x.rect(X,Y,S,S);x.clip();
    x.drawImage(im,MG.drag.x-im.width*k2/2,MG.drag.y-im.height*k2/2,im.width*k2,im.height*k2);x.restore();x.lineWidth=Math.max(3,s/200);x.strokeStyle='#fff';x.strokeRect(X,Y,S,S)}}}
@@ -3209,17 +3259,44 @@ function mgReq(){if(MG.on)mgDirty();if(MG.raf||!MG.on)return;MG.raf=requestAnima
 
 /* Photos */
 function mgXf(s,o){const q=(o.rot||0)&3,sw=q&1,W=sw?s.height:s.width,H=sw?s.width:s.height,c=mk(W,H),x=c.getContext('2d');
- if(o.fx&&MGXOK)x.filter=MGX[o.fx][1];x.translate(W/2,H/2);if(o.flip)x.scale(-1,1);x.rotate(q*Math.PI/2);x.drawImage(s,-s.width/2,-s.height/2);return c}
+ x.translate(W/2,H/2);if(o.flip)x.scale(-1,1);x.rotate(q*Math.PI/2);x.drawImage(s,-s.width/2,-s.height/2);return c}
+/* Filtre et effet originaux de l'app appliqués à une seule photo */
+function mgPipe(s,pp,ef){const K=['p','k','e','ek','e2','ek2','a','ref','rk'],bk={};K.forEach(k=>{bk[k]=st[k]});
+ try{st.p=pp;st.k=100;st.e=ef;st.ek=100;st.e2=0;st.ek2=100;st.a=blank();st.ref=null;const c=cp(s);pipeline(c,{e:ef,e2:0,ek:100,mask:null});return c}
+ catch(err){return s}finally{K.forEach(k=>{st[k]=bk[k]})}}
 function mgBake(o){let s=o.raw;if(MG.look&&!o.cur){s=cp(o.raw);pipeline(s,{e:st.e,e2:st.e2,ek:st.ek,mask:null})}
- if(o.fx||o.rot||o.flip)s=mgXf(s,o);o.src=s;o.prev=scaled(s,720)}
-function mgItem(raw,name,cur){const o={raw,name,cur,z:1,ox:0,oy:0,rot:0,flip:false,fx:0};mgBake(o);return o}
+ if(o.pp||o.ef)s=mgPipe(s,o.pp||0,o.ef||0);
+ if(o.rot||o.flip)s=mgXf(s,o);o.src=s;o.prev=scaled(s,720)}
+function mgItem(raw,name,cur){const o={raw,name,cur,z:1,ox:0,oy:0,rot:0,flip:false,pp:0,ef:0};mgBake(o);return o}
+function mgFocus(im){const w=36,h=Math.max(8,Math.round(36*im.height/im.width)),t=mk(w,h),x=t.getContext('2d');x.drawImage(im,0,0,w,h);const d=x.getImageData(0,0,w,h).data,L=new Float32Array(w*h),S=new Float32Array(w*h);
+ for(let i=0;i<w*h;i++){const r=d[i*4],g=d[i*4+1],b=d[i*4+2],mx=Math.max(r,g,b),mn=Math.min(r,g,b);L[i]=.299*r+.587*g+.114*b;S[i]=mx?(mx-mn)/mx:0}
+ let sx=0,sy=0,sw=0;for(let y=1;y<h-1;y++)for(let c=1;c<w-1;c++){const i=y*w+c,e=Math.hypot(L[i+1]-L[i-1],L[i+w]-L[i-w])/255+S[i]*.35,cx=(c+.5)/w-.5,cy=(y+.5)/h-.5,v=e*e*Math.exp(-(cx*cx+cy*cy)*5);sx+=v*(c+.5)/w;sy+=v*(y+.5)/h;sw+=v}
+ return sw>0?[sx/sw,sy/sw]:[.5,.5]}
+function mgSmart(idxs){const c=$('mgc'),G=mgGeo(c.width,c.height,MG.lay,MG.gap,MG.mar,MG.rad,MG.rects,MG.shp,MG.cf);
+ idxs.forEach(i=>{const cl=MG.cells[i],q=G[i];if(!cl||!q)return;const f=mgFocus(cl.prev),iw=cl.prev.width,ih=cl.prev.height,k=Math.max(q.bw/iw,q.bh/ih)*cl.z,dw=iw*k,dh=ih*k;
+  cl.ox=dw-q.bw>1?mgClamp((.5-f[0])*2*dw/(dw-q.bw),-1,1):0;cl.oy=dh-q.bh>1?mgClamp((.5-f[1])*2*dh/(dh-q.bh),-1,1):0})}
+const mgFilled=()=>MG.cells.map((c,i)=>c?i:-1).filter(i=>i>=0);
+function mgAutoLay(){const idx=mgFilled(),n=idx.length;if(n<2){toast('Ajoute au moins 2 photos');return}
+ const c=$('mgc'),W=c.width,H=c.height,ph=idx.map(i=>({i,a:MG.cells[i].prev.width/MG.cells[i].prev.height})).sort((a,b)=>a.a-b.a);let best=-1,bs=1e9,bc=null;
+ MGL.forEach((l,li)=>{if(l.n!==n||l.c.some(r=>r.p))return;const ce=l.c.map((r,k)=>({k,a:(r[2]*W)/(r[3]*H)})).sort((a,b)=>a.a-b.a);let sc=0;for(let k=0;k<n;k++)sc+=Math.abs(Math.log(ce[k].a/ph[k].a));if(sc<bs){bs=sc;best=li;bc=ce}});
+ if(best<0)return;const old=MG.cells.slice();MG.cells.fill(null);ph.forEach((p,k)=>{MG.cells[bc[k].k]=old[p.i]});MG.lay=best;MG.rects=null;MG.sel=-1;MG.swap=false;mgSync();mgSmart(mgFilled());mgReq();toast('Disposition : '+MGL[best].nm)}
+function mgPal(){const list=MG.cells.filter(Boolean);if(!list.length)return null;let r=0,g=0,b=0;list.forEach(cl=>{const t=mk(6,6),tx=t.getContext('2d');tx.drawImage(cl.prev,0,0,6,6);const d=tx.getImageData(0,0,6,6).data;for(let i=0;i<d.length;i+=4){r+=d[i];g+=d[i+1];b+=d[i+2]}});
+ const n=list.length*36,h=mgHsl(r/n,g/n,b/n),s=mgClamp(h[1],.3,.7);return[['Clair',.93],['Moyen',.58],['Foncé',.14]].map(a=>[mgHex(h[0],s,a[1]),mgHex(h[0],s,a[1]>.5?.22:.9),a[0]])}
+function mgSurprise(){const n=MGL[MG.lay].n,all=MGL.map((l,i)=>l.n===n?i:-1).filter(i=>i>=0),ls=all.filter(i=>i!==MG.lay),pick=a=>a[Math.floor(Math.random()*a.length)];
+ MG.lay=pick(ls.length?ls:all);MG.rects=null;MG.cf=pick([0,0,1,2,4]);MG.tape=(MG.cf===2||MG.cf===4)&&Math.random()<.6;MG.paper=Math.random()<.5;MG.sh=pick([0,30,50]);MG.gap=pick([10,16,26,40]);MG.mar=pick([12,20,36]);MG.rad=pick([0,0,12,30]);
+ const pal=mgPal();if(pal){const c=pick(pal);MG.col=c[0];MG.col2=c[1];MG.bg=Math.random()<.35?'grad':'solid'}else{MG.col=pick(MGC)[1];MG.bg='solid'}
+ MG.sel=-1;mgSync();mgSmart(mgFilled());mgReq()}
+function mgTemplate(t){const cnt=mgFilled().length,n=cnt>=2?cnt:t.n;let li=MGL.findIndex(l=>l.n===n&&l.nm===t.lay);if(li<0)li=MGL.findIndex(l=>l.n===n);
+ Object.assign(MG,{fmt:t.fmt,lay:li,rects:null,gap:t.gap,mar:t.mar,rad:0,bg:t.bg||'solid',col:t.col,col2:t.col2||t.col,sh:t.sh||0,shp:0,cf:t.cf||0,tape:!!t.tape,paper:!!t.paper,sel:-1,swap:false,tsel:-1,txt:(t.txt||[]).map(a=>({...a}))});
+ const want=t.pp!=null?t.pp:(MG.tpp?0:null);MG.tpp=t.pp!=null;if(want!=null)MG.cells.forEach(cl=>{if(cl){cl.pp=want;mgBake(cl)}});
+ mgSync();mgFit();mgSmart(mgFilled());mgReq()}
 function mgPlace(items,at){const n=MGL[MG.lay].n;let k=n;
  if(!MG.cells.some(Boolean)&&items.length>1){k=Math.min(9,items.length);if(k!==n){MG.lay=MGL.findIndex(l=>l.n===k);MG.rects=null}at=-1}
  const order=[];if(at>=0&&at<k)order.push(at);for(let i=0;i<k;i++)if(i!==at&&!MG.cells[i])order.push(i);
  let used=0;for(const it of items){if(used>=order.length)break;MG.cells[order[used++]]=it}
  const extra=items.length-used;
  if(extra>0)toast(used?extra+(extra>1?' photos n\'ont':' photo n\'a')+' pas de case : choisis une disposition avec plus de cases':'Toutes les cases sont remplies : touche une case pour changer sa photo');
- MG.sel=-1;MG.swap=false;mgSync()}
+ MG.sel=-1;MG.swap=false;mgSync();mgSmart(order.slice(0,used));mgReq()}
 async function mgAdd(files,at){files=files.slice(0,24);openDlg('Montage','Préparation des photos…');const items=[];
  for(let i=0;i<files.length;i++){progress(i/files.length,'Photo '+(i+1)+' sur '+files.length+'…');await tick();
   try{const img=await loadImg(files[i]);items.push(mgItem(scaled(img,1800),files[i].name,false))}catch(err){}}
@@ -3231,8 +3308,7 @@ function mgPick(i){MG.target=i;$('mgin').click()}
 /* Interface */
 function mgSelUI(){const i=MG.sel,n=MGL[MG.lay].n,ok=i>=0&&i<n,cl=ok&&MG.cells[i];$('mgsel').hidden=!ok;if(!ok)return;
  $('mgselt').textContent='Case '+(i+1)+(cl?'':' (vide)');['mgz','mgctr','mgdel','mgrot','mgflip'].forEach(id=>{$(id).disabled=!cl});$('mgswap').setAttribute('aria-pressed',String(MG.swap));mgZUI();
- const fb=$('mgfx');fb.hidden=!MGXOK;if(MGXOK){fb.textContent='';MGX.forEach((a,k)=>{const b=document.createElement('button');b.className='chip';b.setAttribute('role','radio');b.setAttribute('aria-pressed',String(!!cl&&(cl.fx||0)===k));b.textContent=a[0];b.disabled=!cl;
-  b.onclick=()=>{if(!cl)return;cl.fx=k;mgBake(cl);mgReq();mgSelUI()};fb.append(b)})}}
+ document.querySelectorAll('#mgpp button,#mgef button').forEach(b=>{b.disabled=!cl;const on=b.dataset.k==='pp'?(cl&&(cl.pp||0)===+b.dataset.i):(cl&&(cl.ef||0)===+b.dataset.i);b.setAttribute('aria-pressed',String(!!on))});$('mgall').disabled=!cl;$('mgsmart').disabled=!mgFilled().length}
 function mgZUI(){const cl=MG.cells[MG.sel],z=cl?Math.round(cl.z*100):100;$('mgz').value=z;$('mgzo').textContent=z+' %';fillPct($('mgz'))}
 function mgThumb(cv,li,ar){const T=64,w=ar>=1?T:Math.round(T*ar),h=ar>=1?Math.round(T/ar):T,d=2;cv.width=w*d;cv.height=h*d;cv.style.width=w+'px';cv.style.height=h+'px';
  const x=cv.getContext('2d'),W=cv.width,H=cv.height,s=Math.min(W,H),G=mgGeo(W,H,li,50,50,0);x.fillStyle='#7d7d84';x.fillRect(0,0,W,H);x.fillStyle='#ffffff';
@@ -3253,6 +3329,8 @@ function mgBuild(){const n=MGL[MG.lay].n,f=MGF[MG.fmt],ar=f[1]/f[2];
   const cv=document.createElement('canvas');mgThumb(cv,i,ar);b.append(cv);b.onclick=()=>{MG.lay=i;MG.rects=null;mgSync()};lb.append(b)});
  const R=mgRects();$('mgdh').textContent=R?'Tire les poignées entre les photos pour agrandir ou réduire une case.':'Bandes obliques : proportions fixes.';$('mgrst').hidden=!MG.rects;$('mgshpw').hidden=!R;
  const fb=$('mgfmts');fb.textContent='';MGF.forEach((a,i)=>{const b=document.createElement('button');b.className='chip';b.setAttribute('role','radio');b.setAttribute('aria-pressed',String(i===MG.fmt));b.textContent=a[0];b.onclick=()=>{MG.fmt=i;mgSync();mgFit()};fb.append(b)});
+ const cfb=$('mgcf');cfb.textContent='';MGCF.forEach((nm,i)=>{const b=document.createElement('button');b.className='chip';b.setAttribute('role','radio');b.setAttribute('aria-pressed',String(i===MG.cf));b.textContent=nm;b.onclick=()=>{MG.cf=i;mgBuild();mgReq()};cfb.append(b)});$('mgtape').checked=MG.tape;$('mgpaper').checked=MG.paper;
+ const tb=$('mgtpl');tb.textContent='';MGT.forEach(t=>{const b=document.createElement('button');b.className='chip';b.textContent=t.nm;b.onclick=()=>mgTemplate(t);tb.append(b)});
  const sh=$('mgshp');sh.textContent='';MGSH.forEach((nm,i)=>{const b=document.createElement('button');b.className='chip';b.setAttribute('role','radio');b.setAttribute('aria-pressed',String(i===MG.shp));b.textContent=nm;b.onclick=()=>{MG.shp=i;mgBuild();mgReq()};sh.append(b)});
  $('mgbg').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.b===MG.bg)));
  mgSw($('mgsw'),()=>MG.col,v=>{MG.col=v});mgSw($('mgsw2'),()=>MG.col2,v=>{MG.col2=v});$('mgsw').hidden=MG.bg==='blur';$('mgsw2').hidden=MG.bg!=='grad';
@@ -3269,7 +3347,7 @@ function mgSync(){mgBuild();mgReq()}
 
 /* Gestes sur l'aperçu */
 const mgIn=(p,x,y)=>{let r=false;for(let i=0,j=p.length-1;i<p.length;j=i++){const a=p[i],b=p[j];if((a[1]>y)!==(b[1]>y)&&x<(b[0]-a[0])*(y-a[1])/(b[1]-a[1])+a[0])r=!r}return r};
-function mgHitXY(x,y){const G=MG.G||[];for(let i=0;i<G.length;i++)if(mgIn(G[i].p,x,y))return i;return -1}
+function mgHitXY(x,y){const G=MG.G||[];for(let i=G.length-1;i>=0;i--)if(mgIn(G[i].p,x,y))return i;return -1}
 function mgHit(e){const c=$('mgc'),r=c.getBoundingClientRect();return mgHitXY((e.clientX-r.left)*c.width/r.width,(e.clientY-r.top)*c.height/r.height)}
 function mgPan(cl,dx,dy){const q=MG.G&&MG.G[MG.sel];if(!q)return;const iw=cl.prev.width,ih=cl.prev.height,k=Math.max(q.bw/iw,q.bh/ih)*cl.z,dw=iw*k,dh=ih*k;
  if(dw-q.bw>1)cl.ox=mgClamp(cl.ox+dx/((dw-q.bw)/2),-1,1);else cl.ox=0;if(dh-q.bh>1)cl.oy=mgClamp(cl.oy+dy/((dh-q.bh)/2),-1,1);else cl.oy=0}
@@ -3317,16 +3395,16 @@ async function mgKV(op,v){const db=await mgDB();return new Promise((res,rej)=>{c
  t.oncomplete=()=>{db.close();res(q.result)};t.onerror=t.onabort=()=>{db.close();rej(t.error)}})}
 let mgTm=0;function mgDirty(){if(!MG.rdy)return;clearTimeout(mgTm);mgTm=setTimeout(mgSaveDraft,900)}
 async function mgSaveDraft(){if(!MG.rdy)return;clearTimeout(mgTm);
- try{const cs=MG.cells.slice(),d={v:1,fmt:MG.fmt,lay:MG.lay,gap:MG.gap,mar:MG.mar,rad:MG.rad,col:MG.col,col2:MG.col2,bg:MG.bg,sh:MG.sh,shp:MG.shp,size:MG.size,look:MG.look,rects:MG.rects&&MG.rects.map(c=>c.slice()),txt:JSON.parse(JSON.stringify(MG.txt)),cells:[]};
+ try{const cs=MG.cells.slice(),d={v:1,fmt:MG.fmt,lay:MG.lay,gap:MG.gap,mar:MG.mar,rad:MG.rad,col:MG.col,col2:MG.col2,bg:MG.bg,sh:MG.sh,shp:MG.shp,size:MG.size,look:MG.look,cf:MG.cf,tape:MG.tape,paper:MG.paper,rects:MG.rects&&MG.rects.map(c=>c.slice()),txt:JSON.parse(JSON.stringify(MG.txt)),cells:[]};
   for(const cl of cs){if(!cl){d.cells.push(null);continue}if(!cl.blob)cl.blob=await toBlob(cl.raw,'image/jpeg',.92);
-   d.cells.push({b:cl.blob,name:cl.name,cur:cl.cur,z:cl.z,ox:cl.ox,oy:cl.oy,rot:cl.rot||0,flip:!!cl.flip,fx:cl.fx||0})}
+   d.cells.push({b:cl.blob,name:cl.name,cur:cl.cur,z:cl.z,ox:cl.ox,oy:cl.oy,rot:cl.rot||0,flip:!!cl.flip,pp:cl.pp||0,ef:cl.ef||0})}
   if(!d.cells.some(Boolean)&&!d.txt.length){await mgKV('d');return}await mgKV('w',d)}catch(err){}}
 async function mgRestore(){if(MG.rdy||MG.rst)return;MG.rst=true;
  try{const d=await mgKV('r');
   if(d&&d.v===1&&MGL[d.lay]&&MGF[d.fmt]&&!MG.cells.some(Boolean)&&!MG.txt.length){
-   Object.assign(MG,{fmt:d.fmt,lay:d.lay,gap:d.gap,mar:d.mar,rad:d.rad,col:d.col,col2:d.col2,bg:d.bg||'solid',sh:d.sh||0,shp:d.shp||0,size:d.size,look:!!d.look,rects:d.rects||null,txt:d.txt||[],tsel:-1,sel:-1});
+   Object.assign(MG,{fmt:d.fmt,lay:d.lay,gap:d.gap,mar:d.mar,rad:d.rad,col:d.col,col2:d.col2,bg:d.bg||'solid',sh:d.sh||0,shp:d.shp||0,size:d.size,look:!!d.look,cf:d.cf||0,tape:!!d.tape,paper:!!d.paper,rects:d.rects||null,txt:d.txt||[],tsel:-1,sel:-1});
    let n=0;for(let i=0;i<9;i++){const q=d.cells[i];if(!q)continue;
-    try{const img=await loadImg(q.b),o={raw:scaled(img,1800),name:q.name,cur:q.cur,z:q.z,ox:q.ox,oy:q.oy,rot:q.rot,flip:q.flip,fx:q.fx,blob:q.b};mgBake(o);MG.cells[i]=o;n++}catch(err){}}
+    try{const img=await loadImg(q.b),o={raw:scaled(img,1800),name:q.name,cur:q.cur,z:q.z,ox:q.ox,oy:q.oy,rot:q.rot,flip:q.flip,pp:q.pp||0,ef:q.ef||0,blob:q.b};mgBake(o);MG.cells[i]=o;n++}catch(err){}}
    mgSync();mgFit();if(n||MG.txt.length)toast('Brouillon retrouvé')}}
  catch(err){}MG.rdy=true;MG.rst=false}
 
@@ -3348,6 +3426,13 @@ function mgInit(){
  $('mgsz').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;MG.size=+b.dataset.i;mgBuild();mgReq()});
  $('mgbg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;MG.bg=b.dataset.b;mgBuild();mgReq()});
  $('mgrstb').onclick=()=>{MG.rects=null;mgSync()};
+ $('mgalay').onclick=mgAutoLay;$('mgsurp').onclick=mgSurprise;$('mgsmart').onclick=()=>{mgSmart(mgFilled());mgReq();toast('Photos recadrées sur leur sujet')};
+ $('mgtape').onchange=e=>{MG.tape=e.target.checked;mgReq()};$('mgpaper').onchange=e=>{MG.paper=e.target.checked;mgReq()};
+ const chipRow=(el,list,kind)=>{list.forEach(a=>{const b=document.createElement('button');b.className='chip';b.setAttribute('role','radio');b.dataset.k=kind;b.dataset.i=a[1];b.textContent=a[0];
+  b.onclick=()=>{const cl=MG.cells[MG.sel];if(!cl)return;cl[kind]=a[1];mgBake(cl);mgReq();mgSelUI()};el.append(b)})};
+ chipRow($('mgpp'),PR.map((a,i)=>[a[0],i]),'pp');chipRow($('mgef'),EF.map((a,i)=>[a[0],i]).filter(a=>!a[1]||!EF[a[1]][4]),'ef');
+ $('mgall').onclick=()=>{const cl=MG.cells[MG.sel];if(!cl)return;const list=MG.cells.filter(Boolean);openDlg('Montage','Application à toutes les photos…');
+  (async()=>{for(let i=0;i<list.length;i++){progress(i/list.length);await tick();if(list[i]!==cl){list[i].pp=cl.pp||0;list[i].ef=cl.ef||0;try{mgBake(list[i])}catch(err){}}}dlg.close();mgReq()})()};
  [['mggap','gap'],['mgmar','mar'],['mgrad','rad'],['mgsh','sh']].forEach(a=>$(a[0]).addEventListener('input',e=>{MG[a[1]]=+e.target.value;$(a[0]+'o').textContent=e.target.value;fillPct(e.target);mgReq()}));
  $('mgz').addEventListener('input',e=>{const cl=MG.cells[MG.sel];if(!cl)return;cl.z=+e.target.value/100;mgPan(cl,0,0);$('mgzo').textContent=e.target.value+' %';fillPct(e.target);mgReq()});
  $('mgadd').onclick=()=>mgPick(-1);$('mgcur').onclick=mgCur;$('mgchg').onclick=()=>{if(MG.sel>=0)mgPick(MG.sel)};
