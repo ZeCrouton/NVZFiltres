@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
 <title>NVZ Filtres</title>
 <meta name="theme-color" content="#0b0a0d">
 <link rel="manifest" href="manifest.webmanifest">
@@ -177,6 +177,12 @@ progress{width:100%;height:8px;margin:0 0 12px;accent-color:var(--acc)}
  .hide-s{display:none}
 }
 @media(max-width:420px){.brand span:not(.logo){display:none}.top{gap:4px}.ib{width:40px;height:40px}.btn.acc{padding:0 12px}}
+/* clavier ouvert pendant la saisie d'un texte : on ne garde que la photo et le champ */
+@media(max-width:860px){
+ .kbd .ttl,.kbd .tabs,.kbd #note,.kbd #zoomui,.kbd [data-pane=stickers]>.row:first-child,.kbd #mgtabs,.kbd .mghint{display:none!important}
+ .kbd .tray{height:138px;padding-top:14px}
+ .kbd .mgpanel{max-height:124px!important;overflow-y:auto}
+}
 /* grand écran : tous les onglets visibles (pas de défilement horizontal à la souris) */
 @media(min-width:861px){
  .tabs{height:auto;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:3px;padding:5px;overflow:visible;-webkit-mask-image:none;mask-image:none}
@@ -512,8 +518,8 @@ mark{background:var(--acc);color:var(--acc-ink);border-radius:4px;padding:0 2px}
         <div class="row" style="margin-top:0"><div class="seg" id="addseg"><button data-a="stk" aria-pressed="true">Stickers</button><button data-a="txt" aria-pressed="false">Texte</button><button data-a="pho" aria-pressed="false">Photo</button></div></div>
         <div id="addStk"><div class="strip stk" id="stkstrip" aria-label="Stickers"></div></div>
         <div id="addTxt" hidden>
-          <textarea class="txt" id="ttxt" rows="2" maxlength="160" placeholder="Écris ton texte ici…" aria-label="Texte"></textarea>
-          <div class="row"><button class="btn acc" id="tadd" style="flex:1 1 100%">Ajouter le texte</button></div>
+          <textarea class="txt" id="ttxt" rows="2" maxlength="160" placeholder="Écris ici : le texte s'affiche en direct sur la photo" aria-label="Texte"></textarea>
+          <div class="row" id="taddr" hidden><button class="btn" id="tadd" style="flex:1 1 100%">+ Nouveau texte</button></div>
           <h4>Modèles</h4><div class="row" style="margin-top:0"><button class="btn" id="tplMag">Couverture magazine</button><button class="btn" id="tplFilm">Affiche de film</button></div>
           <h4>Police</h4><div class="chips scroll" id="tfonts"></div>
           <h4>Couleur</h4><div class="sw" id="tcols"></div>
@@ -679,7 +685,7 @@ mark{background:var(--acc);color:var(--acc-ink);border-radius:4px;padding:0 2px}
       <div class="row"><button class="btn" id="mgclear">Tout vider</button></div>
     </div>
     <div class="mgpane" data-p="txt" hidden>
-      <div class="row"><input type="text" id="mgtxt" maxlength="40" placeholder="Ton texte" aria-label="Texte à ajouter"><button class="btn acc" id="mgtadd">Ajouter</button></div>
+      <div class="row"><input type="text" id="mgtxt" maxlength="40" placeholder="Écris : ça s'affiche en direct" aria-label="Texte"><button class="btn" id="mgtadd" hidden>+ Nouveau</button></div>
       <div class="chips scroll" id="mgemo" aria-label="Autocollants"></div>
       <div id="mgtsel" hidden>
         <div class="ctl"><label for="mgts">Taille</label><input type="range" id="mgts" min="3" max="40" value="9"><output id="mgtso">9</output></div>
@@ -1767,7 +1773,7 @@ function stkOverlay(){const k=st.stk[stkSel];if(!k)return;const W=view.width,H=v
   const ex=P[2][0]+Math.cos(-.3)*r*.45,ey=P[2][1]+Math.sin(-.3)*r*.45;vctx.beginPath();vctx.moveTo(ex-r*.28,ey-r*.05);vctx.lineTo(ex,ey);vctx.lineTo(ex+r*.06,ey-r*.3);vctx.stroke()});
  vctx.restore()}
 function stkHit(X,Y,W,H){for(let i=st.stk.length-1;i>=0;i--){const k=st.stk[i],[w,h]=stkWH(k,W,H),a=-k.r*Math.PI/180,dx=X-k.x*W,dy=Y-k.y*H,u=dx*Math.cos(a)-dy*Math.sin(a),v=dx*Math.sin(a)+dy*Math.cos(a);if(Math.abs(u)<=w/2&&Math.abs(v)<=h/2)return i}return -1}
-function stkDown(e){const p=nrm(e),W=view.width,H=view.height,X=p[0]*W,Y=p[1]*H,r=hR()*1.5;e.preventDefault();
+function stkDown(e){const p=nrm(e),W=view.width,H=view.height,X=p[0]*W,Y=p[1]*H,r=hR()*1.5;e.preventDefault();tFlush();
  const k=st.stk[stkSel];if(k){const P=stkPts(k,W,H);
   if(Math.hypot(X-P[0][0],Y-P[0][1])<r){stkRemove();return}
   if(Math.hypot(X-P[2][0],Y-P[2][1])<r){before=snap();const cx=k.x*W,cy=k.y*H;sk={t:'rs',cx,cy,d0:Math.hypot(X-cx,Y-cy)||1,a0:Math.atan2(Y-cy,X-cx),s0:k.s,r0:k.r};return}}
@@ -1900,7 +1906,7 @@ const look=()=>JSON.stringify([st.p,st.k,st.a,st.ref&&st.ref.m,st.rk]);
 function push(){hist.push(before||snap());if(hist.length>80)hist.shift();redoS.length=0;before=null}
 function commit(){if(before&&before!==snap())push();before=null;sync()}
 function set(fn){before=snap();fn();commit()}
-function undo(){if(!hist.length)return;redoS.push(snap());st=JSON.parse(hist.pop());sync();toast('Annulé')}
+function undo(){tFlush();if(!hist.length)return;redoS.push(snap());st=JSON.parse(hist.pop());sync();toast('Annulé')}
 function redo(){if(!redoS.length)return;hist.push(snap());st=JSON.parse(redoS.pop());sync();toast('Rétabli')}
 const dirty=()=>snap()!==JSON.stringify(fresh2())||(maskHas&&zmode!=='all')||smoothHas||blurHas;
 
@@ -2580,7 +2586,7 @@ const TABS={
  retouche:['Efface les défauts, lisse, floute.',['Choisis l\'outil : Correcteur (boutons, poussières, fils, objets, personnes), Lisser (peau), Flouter (visage, plaque, texte), Gomme (retire lissage et flou).','Règle la Taille du pinceau (et la Force du flou pour Flouter).','Correcteur : recouvre entièrement le défaut en débordant un peu, puis relâche.'],'Correcteur intelligent : un moteur d\'IA gratuit (40 Mo, téléchargé une fois) recrée le décor de façon très naturelle, hors connexion. Pour Lisser, Flouter et Gomme : « Sélection magique » sélectionne d\'un toucher toute une zone de même couleur.'],
  effets:['Des effets classés par catégorie : Bokeh, Lumière ciné, Glitch, VHS, Aura, Une couleur, Croquis, Miroir, Neige, Photo 3D…',['Choisis une catégorie (Populaires, Lumière & flou, Rétro & glitch…), puis touche un effet. Tu peux aussi glisser sur la photo pour les faire défiler.','Règle la Force.','1. « Où appliquer l\'effet ? » : Toute la photo, Le sujet ou L\'arrière-plan. Le sujet est détecté tout seul.','2. Touche un effet : il va à la cible choisie. Règle sa Force.','Pour un effet sur le sujet ET un autre sur le fond : touche « Le sujet » et choisis un effet, puis touche « L\'arrière-plan » et choisis-en un autre. Chaque cible garde son effet et sa Force.','Le contour ne convient pas ? « Corriger au pinceau » pour ajouter ou retirer des morceaux.'],'Bokeh : floute l\'arrière-plan avec de jolis ronds de lumière. Pour garder ton sujet net, touche « Flouter seulement le fond » (ou choisis « L\'arrière-plan » puis Bokeh). Lumière ciné : éclairage rouge et bleu façon clip. Aura : un halo lumineux autour du sujet (choisis sa couleur). Une couleur : seule la teinte choisie reste en couleur. Les effets animés (Photo 3D, Vertigo, Désintégration, Neige, Pluie, Confettis, Pétales, Contour néon, Traînée, Reflet dans l\'eau, Polaroid, Cinémagraphe) bougent quand tu crées un GIF ou une vidéo. Mise au point et Lumière studio utilisent un moteur de profondeur gratuit (environ 27 Mo, téléchargé une fois).'],
  fond:['Retire ou remplace l\'arrière-plan.',['Touche « Retirer l\'arrière-plan » : le sujet est détouré automatiquement.','Choisis le nouveau fond : Transparent, Couleur, Flou, Noir & blanc, Photo, Studio (fond pro avec ombre et reflet) ou Double expo (une photo dans ta silhouette).','Un oubli ? « Corriger au pinceau » : Garder ou Retirer. « Bords doux » adoucit le contour.'],'Fond transparent : la photo est enregistrée en PNG, parfaite pour un montage ou un sticker. Le détourage utilise un moteur d\'IA gratuit (environ 55 Mo, téléchargé une fois).'],
- stickers:['Stickers, texte et photos à poser sur ta photo.',['Choisis Stickers, Texte ou Photo en haut.','Texte : écris, touche « Ajouter le texte », puis choisis la police, la couleur et le style. Touche un texte sur la photo pour le modifier.','Photo : choisis une photo à coller, puis son Intégration (Produit, Écran, Incrustation…), l\'Opacité et les Bords fondus. « Détourer » retire son fond.','Déplace un élément du doigt, tire la poignée ↻ pour le tourner et l\'agrandir.','« Derrière le sujet » : le texte ou le sticker passe derrière la personne, comme une couverture de magazine.'],'Écran est idéal pour coller du feu, des étoiles ou des lumières ; Produit pour une texture ou un logo sur fond blanc.'],
+ stickers:['Stickers, texte et photos à poser sur ta photo.',['Choisis Stickers, Texte ou Photo en haut.','Texte : écris, il s\'affiche en direct sur la photo ; choisis la police, la couleur et le style. « + Nouveau texte » en ajoute un autre. Touche un texte sur la photo pour le modifier.','Photo : choisis une photo à coller, puis son Intégration (Produit, Écran, Incrustation…), l\'Opacité et les Bords fondus. « Détourer » retire son fond.','Déplace un élément du doigt, tire la poignée ↻ pour le tourner et l\'agrandir.','« Derrière le sujet » : le texte ou le sticker passe derrière la personne, comme une couverture de magazine.'],'Écran est idéal pour coller du feu, des étoiles ou des lumières ; Produit pour une texture ou un logo sur fond blanc.'],
  dessin:['Dessine à main levée sur ta photo.',['Choisis l\'outil : Stylo, Surligneur ou Néon.','Choisis la couleur et l\'épaisseur.','Dessine avec le doigt. La Gomme efface un trait en le touchant.','« Dessin derrière le sujet » : ton dessin passe derrière la personne.'],'« Annuler le dernier trait » ou le bouton Annuler du haut pour revenir en arrière.'],
  ambiance:['Copie les couleurs d\'une photo que tu aimes.',['Touche « Choisir un modèle » et prends une photo dont tu aimes les couleurs.','Ses couleurs et sa lumière passent sur ta photo.','Règle la Force, ou « Retirer » le modèle.'],'Marche très bien avec un coucher de soleil, une affiche de film ou une photo de vacances.'],
  cadre:['Format pour les réseaux et cadres façon tirage.',['Format : Carré 1:1, Portrait 4:5, Story 9:16, Paysage 16:9.','Cadre : Polaroid, Pellicule 35 mm, Photomaton, Timbre-poste.','Polaroid : écris ta légende en dessous.'],'Story 9:16 est idéal pour Instagram et WhatsApp en plein écran.'],
@@ -3018,36 +3024,49 @@ function drawStk(x,W,H,dl,bw,bh){const L=st.stk||[],D=dl||st.drw,back=(st.dbh&&D
  if(!sub){drawDrw(x,W,H,D);for(const k of L)one(k);return}
  if(st.dbh)drawDrw(x,W,H,D);for(const k of L)if(k.bh)one(k);x.drawImage(sub,0,0);
  if(!st.dbh)drawDrw(x,W,H,D);for(const k of L)if(!k.bh)one(k)}
-function layerAdd(o){const r=crect(),ph=$('photo').getBoundingClientRect(),cx=Math.max(.15,Math.min(.85,((ph.left+ph.width/2)-r.x)/r.w)),cy=Math.max(.15,Math.min(.85,((ph.top+ph.height/2)-r.y)/r.h)),j=(st.stk.length%5)*.04;
- set(()=>{st.stk=st.stk.concat([Object.assign({x:+(cx+j).toFixed(4),y:+(cy+j).toFixed(4),s:.35,r:0,f:0},o)])});stkSel=st.stk.length-1;stkUI();if(tab!=='stickers')setTab('stickers')}
+function layerAdd(o,quiet){const r=crect(),ph=$('photo').getBoundingClientRect(),cx=Math.max(.15,Math.min(.85,((ph.left+ph.width/2)-r.x)/r.w)),cy=Math.max(.15,Math.min(.85,((ph.top+ph.height/2)-r.y)/r.h)),j=(st.stk.length%5)*.04;
+ const add=()=>{st.stk=st.stk.concat([Object.assign({x:+(cx+j).toFixed(4),y:+(cy+j).toFixed(4),s:.35,r:0,f:0},o)])};quiet?add():set(add);stkSel=st.stk.length-1;stkUI();if(tab!=='stickers')setTab('stickers')}
 /* panneau Ajouter */
-let addMode='stk',tDef={fo:0,c:'#ffffff',sy:1};
+let addMode='stk',tShown=-1,tDef={fo:0,c:'#ffffff',sy:1};
 $('tfonts').innerHTML=FONTS.map(([n,f],i)=>`<button class="chip" data-i="${i}" aria-pressed="false" style="font:${f.replace('{s}','17')}">${n}</button>`).join('');
 $('tcols').innerHTML=TCOL.map(c=>`<button data-c="${c}" aria-pressed="false" aria-label="${c}" style="background:${c}"></button>`).join('');
 $('tsty').innerHTML=TSTY.map((n,i)=>`<button class="chip" data-i="${i}" aria-pressed="false">${n}</button>`).join('');
 $('pbm').innerHTML=BM.map(([n],i)=>`<button class="chip" data-i="${i}" aria-pressed="false">${n}</button>`).join('');
-function setAdd(m){addMode=m;document.querySelectorAll('#addseg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.a===m));$('addStk').hidden=m!=='stk';$('addTxt').hidden=m!=='txt';$('addPho').hidden=m!=='pho';layerUI()}
+function setAdd(m){const k=selK();addMode=m;if(k&&m!==(k.k==='t'?'txt':k.k==='p'?'pho':'stk')){stkSel=-1;stkUI();req()}document.querySelectorAll('#addseg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.a===m));$('addStk').hidden=m!=='stk';$('addTxt').hidden=m!=='txt';$('addPho').hidden=m!=='pho';layerUI()}
 $('addseg').addEventListener('click',e=>{const b=e.target.closest('button[data-a]');if(b)setAdd(b.dataset.a)});
 const selK=()=>st.stk[stkSel]||null;
 function layerUI(){const k=selK(),t=k&&k.k==='t'?k:null,p=k&&k.k==='p'?k:null,d=t||tDef;
  if(k&&addMode!==(t?'txt':p?'pho':'stk')){addMode=t?'txt':p?'pho':'stk';document.querySelectorAll('#addseg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.a===addMode));$('addStk').hidden=addMode!=='stk';$('addTxt').hidden=addMode!=='txt';$('addPho').hidden=addMode!=='pho'}
- if(t&&document.activeElement!==$('ttxt'))$('ttxt').value=t.t;$('tadd').textContent=t?'+ Nouveau texte':'Ajouter le texte';
+ if(t){if(document.activeElement!==$('ttxt')||tShown!==stkSel)$('ttxt').value=t.t.trim()?t.t:'';tShown=stkSel}else if(tShown>=0){tShown=-1;$('ttxt').value=''}$('taddr').hidden=!t;
  document.querySelectorAll('#tfonts .chip').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.i===(d.fo||0)));
  document.querySelectorAll('#tcols button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.c===d.c));
  document.querySelectorAll('#tsty .chip').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.i===(d.sy||0)));
  $('pbox').hidden=!p;if(p){document.querySelectorAll('#pbm .chip').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.i===(p.bm||0)));$('pbmh').textContent=(BM[p.bm||0]||BM[0])[2];
   $('pop').value=p.op??100;$('popo').textContent=p.op??100;fillPct($('pop'));$('pfe').value=p.fe||0;$('pfeo').textContent=p.fe||0;fillPct($('pfe'));$('pcut').textContent=p.cut?'Remettre le fond de cette photo':'✨ Détourer cette photo'}}
-async function tplAdd(L){const ok=await segEnsure(true);const t=(($('ttxt').value||'').trim().split('\n')[0]||'').slice(0,18);
- const items=L(t).map(o=>Object.assign({k:'t',r:0,f:0,sy:1,c:'#ffffff'},o,{bh:!!(o.bh&&ok)}));set(()=>{st.stk=st.stk.concat(items)});stkSel=st.stk.length-1;stkUI();
+async function tplAdd(L){tFlush();const ok=await segEnsure(true),sel=selK(),fr=sel&&tFresh&&sel.k==='t'&&tFresh.i===stkSel&&tFresh.t===sel.t?sel:null;tFresh=null;const t=(($('ttxt').value||'').trim().split('\n')[0]||'').slice(0,18);
+ const items=L(t).map(o=>Object.assign({k:'t',r:0,f:0,sy:1,c:'#ffffff'},o,{bh:!!(o.bh&&ok)}));set(()=>{st.stk=st.stk.filter(q=>q!==fr).concat(items)});stkSel=st.stk.length-1;stkUI();
  toast(ok?'Modèle ajouté : touche un texte pour le modifier':'Modèle ajouté (sans détourage, le titre reste devant)')}
 $('tplMag').onclick=()=>tplAdd(t=>[{t:(t||'NVZ').toUpperCase(),fo:2,x:.5,y:.13,s:.96,bh:1,sy:0},{t:'LE NUMÉRO\nQUI CHANGE TOUT',fo:1,x:.24,y:.56,s:.34},{t:'Exclusif',fo:4,c:'#ffd23f',x:.78,y:.36,s:.24},{t:'N° 1 · '+new Date().getFullYear(),fo:0,x:.2,y:.93,s:.24,sy:0}]);
 $('tplFilm').onclick=()=>tplAdd(t=>[{t:'BIENTÔT AU CINÉMA',fo:0,x:.5,y:.06,s:.42,sy:0,c:'#e8e2d4'},{t:(t||'LÉGENDE').toUpperCase(),fo:1,x:.5,y:.8,s:.82,bh:0},{t:'UN FILM DE NVZ FILTRES · AVEC TOI · MUSIQUE ORIGINALE · IMAGES INÉDITES',fo:1,x:.5,y:.92,s:.9,sy:0,c:'#cfc8b8'},{t:'Le destin n\'attend pas',fo:3,x:.5,y:.7,s:.5,c:'#ffd23f'}]);
-$('tadd').onclick=()=>{const k=selK();let txt=$('ttxt').value.trim();if(k&&k.k==='t'){txt='Ton texte';$('ttxt').value=txt}else if(!txt){txt='Ton texte';$('ttxt').value=txt}
- layerAdd({k:'t',t:txt,fo:tDef.fo,c:tDef.c,sy:tDef.sy,s:.6});setTimeout(()=>{const a=$('ttxt');a.focus();a.select()},50)};
-let tBefore=null;
-$('ttxt').addEventListener('input',()=>{const k=selK();if(!k||k.k!=='t')return;if(!tBefore)tBefore=snap();k.t=$('ttxt').value||' ';stkUI();req()});
-$('ttxt').addEventListener('change',()=>{if(tBefore){before=tBefore;tBefore=null;commit()}});
-const tSet=(f)=>{const k=selK();f(tDef);if(k&&k.k==='t')set(()=>f(k));else layerUI()};
+/* Texte en direct : la première lettre pose le texte sur la photo, la suite le met à jour (une seule étape d'historique par saisie).
+   La taille des lettres reste fixe pendant la frappe, le texte s'élargit puis se réduit s'il dépasse la photo. */
+let tBefore=null,tI=-1,tK=0,tMax=.9,tIsNew=false,tFresh=null;
+const T0=.6/826;
+$('ttxt').addEventListener('input',()=>{const v=$('ttxt').value;let k=selK();
+ if(!k||k.k!=='t'){if(!v.trim())return;tBefore=snap();tIsNew=true;tK=T0;tMax=.9;tShown=st.stk.length;layerAdd({k:'t',t:v,fo:tDef.fo,c:tDef.c,sy:tDef.sy},true);k=selK()}
+ else if(!tBefore){tBefore=snap();tIsNew=false;tK=k.s/textCanvas(k).width;tMax=Math.max(.9,k.s)}
+ tI=stkSel;k.t=v.trim()?v:' ';k.s=+Math.max(.03,Math.min(tMax,tK*textCanvas(k).width)).toFixed(4);stkUI();req()});
+function tFlush(){if(!tBefore)return;const k=st.stk[tI],b=tBefore;tBefore=null;if(!k||k.k!=='t'){before=null;return}
+ if(!k.t.trim()){st.stk=st.stk.filter(q=>q!==k);stkSel=-1}else if(tIsNew)tFresh={i:tI,t:k.t};
+ before=b;commit();stkUI();req()}
+$('ttxt').addEventListener('blur',tFlush);
+$('tadd').onclick=()=>{tFlush();stkSel=-1;stkUI();req();$('ttxt').focus()};
+/* Clavier du téléphone ouvert (fenêtre nettement moins haute) : affichage compact, rétabli après la saisie */
+(()=>{let maxH=innerHeight,w=innerWidth,tm=0;const R=document.documentElement,on=()=>['ttxt','mgtxt'].includes(document.activeElement&&document.activeElement.id);
+ const upd=()=>{if(innerWidth!==w){w=innerWidth;maxH=innerHeight}maxH=Math.max(maxH,innerHeight);clearTimeout(tm);
+  if(on()&&innerHeight<maxH*.8){if(!R.classList.contains('kbd')){R.classList.add('kbd');$('tray').scrollTop=0}}else tm=setTimeout(()=>{if(!on()||innerHeight>=maxH*.8)R.classList.remove('kbd')},on()?0:250)};
+ addEventListener('resize',upd);['ttxt','mgtxt'].forEach(id=>{$(id).addEventListener('focus',upd);$(id).addEventListener('blur',upd)})})();
+const tSet=(f)=>{tFlush();const k=selK();f(tDef);if(k&&k.k==='t')set(()=>f(k));else layerUI()};
 $('tfonts').addEventListener('click',e=>{const b=e.target.closest('.chip');if(b)tSet(o=>{o.fo=+b.dataset.i})});
 $('tcols').addEventListener('click',e=>{const b=e.target.closest('button');if(b)tSet(o=>{o.c=b.dataset.c})});
 $('tsty').addEventListener('click',e=>{const b=e.target.closest('.chip');if(b)tSet(o=>{o.sy=+b.dataset.i})});
@@ -3339,7 +3358,8 @@ function mgBuild(){const n=MGL[MG.lay].n,f=MGF[MG.fmt],ar=f[1]/f[2];
  $('mgsz').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.i===MG.size)));
  [['mggap','gap'],['mgmar','mar'],['mgrad','rad'],['mgsh','sh']].forEach(a=>{$(a[0]).value=MG[a[1]];$(a[0]+'o').textContent=MG[a[1]];fillPct($(a[0]))});
  const tt=MG.txt[MG.tsel];$('mgtsel').hidden=!tt;
- if(tt){$('mgts').value=tt.s;$('mgtso').textContent=tt.s;fillPct($('mgts'));$('mgtopt').hidden=!!tt.e;$('mgto').checked=!!tt.o;if(!tt.e&&document.activeElement!==$('mgtxt'))$('mgtxt').value=tt.t;mgSw($('mgtc'),()=>tt.c,v=>{tt.c=v})}
+ {const own=tt&&!tt.e?tt:null;if(own){if(document.activeElement!==$('mgtxt')||MG.tshow!==own)$('mgtxt').value=own.t.trim()?own.t:''}else if(MG.tshow)$('mgtxt').value='';MG.tshow=own;$('mgtadd').hidden=!own}
+ if(tt){$('mgts').value=tt.s;$('mgtso').textContent=tt.s;fillPct($('mgts'));$('mgtopt').hidden=!!tt.e;$('mgto').checked=!!tt.o;mgSw($('mgtc'),()=>tt.c,v=>{tt.c=v})}
  document.querySelectorAll('#mgtabs button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.t===MG.tab)));
  document.querySelectorAll('#mtg .mgpane').forEach(p=>{p.hidden=p.dataset.p!==MG.tab});
  $('mglook').checked=MG.look;mgSelUI()}
@@ -3443,8 +3463,12 @@ function mgInit(){
  $('mgflip').onclick=()=>{const cl=MG.cells[MG.sel];if(!cl)return;cl.flip=!cl.flip;cl.ox=-cl.ox;mgBake(cl);mgReq()};
  let mgClr=0;$('mgclear').onclick=()=>{const b=$('mgclear');if(!mgClr){b.textContent='Confirmer : tout vider';mgClr=setTimeout(()=>{mgClr=0;b.textContent='Tout vider'},3000);return}clearTimeout(mgClr);mgClr=0;b.textContent='Tout vider';MG.cells.fill(null);MG.txt=[];MG.tsel=-1;MG.rects=null;MG.sel=-1;MG.swap=false;mgSync()};
  const eb=$('mgemo');MGE.forEach(m=>{const b=document.createElement('button');b.className='chip';b.textContent=m;b.setAttribute('aria-label','Ajouter '+m);b.onclick=()=>mgTxAdd(m,true);eb.append(b)});
- $('mgtadd').onclick=()=>{const v=$('mgtxt').value.trim();mgTxAdd(v||'Texte',false);$('mgtxt').value=v||'Texte'};
- $('mgtxt').addEventListener('input',e=>{const t=MG.txt[MG.tsel];if(t&&!t.e){t.t=e.target.value||' ';mgReq()}});
+ /* Texte en direct : la première lettre pose le texte sur le montage */
+ const mgTxClean=()=>{const sel=MG.txt[MG.tsel],n=MG.txt.length;MG.txt=MG.txt.filter(t=>t.e||t.t.trim());if(MG.txt.length!==n){MG.tsel=sel?MG.txt.indexOf(sel):-1;mgBuild();mgReq()}};
+ $('mgtadd').onclick=()=>{mgTxClean();MG.tsel=-1;mgBuild();mgReq();$('mgtxt').focus()};
+ $('mgtxt').addEventListener('input',e=>{const v=e.target.value,t=MG.txt[MG.tsel];if(t&&!t.e){t.t=v.trim()?v:' ';mgReq()}
+  else if(v.trim()){MG.tshow=null;mgTxAdd(v,false);if(e.target.value!==v)e.target.value=v}});
+ $('mgtxt').addEventListener('blur',mgTxClean);
  $('mgtxt').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();e.target.blur()}});
  $('mgts').addEventListener('input',e=>{const t=MG.txt[MG.tsel];if(!t)return;t.s=+e.target.value;$('mgtso').textContent=t.s;fillPct(e.target);mgReq()});
  $('mgto').onchange=e=>{const t=MG.txt[MG.tsel];if(!t)return;t.o=e.target.checked;mgReq()};
