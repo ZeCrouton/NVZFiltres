@@ -83,6 +83,7 @@ svg{flex:none}
 .side{display:flex;flex-direction:column;min-height:0;border-radius:28px;background:rgba(20,16,24,.45);border:1px solid var(--edge);backdrop-filter:blur(24px) saturate(1.3);-webkit-backdrop-filter:blur(24px) saturate(1.3);overflow:hidden}
 .ttl{flex:none;display:flex;align-items:flex-end;justify-content:space-between;gap:12px;padding:18px 20px 4px}
 #ttl{font:800 var(--fs-d)/0.95 Syne,sans-serif;letter-spacing:-.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#tadd{flex:none;align-self:center;min-height:40px;padding:0 13px}
 #tval{flex:none;font:800 var(--fs-t)/1 Syne,sans-serif;color:var(--acc);white-space:nowrap;transition:color .4s}
 .tray{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:12px 18px 16px;scrollbar-width:thin}
 .pane{display:none}.pane.on{display:block}
@@ -180,7 +181,7 @@ progress{width:100%;height:8px;margin:0 0 12px;accent-color:var(--acc)}
 /* clavier ouvert pendant la saisie d'un texte : on ne garde que la photo et le champ */
 @media(max-width:860px){
  .kbd .ttl,.kbd .tabs,.kbd #note,.kbd #zoomui,.kbd [data-pane=stickers]>.row:first-child,.kbd #mgtabs,.kbd .mghint{display:none!important}
- .kbd .tray{height:138px;padding-top:14px}
+ .kbd .tray{height:166px;padding-top:12px}
  .kbd .mgpanel{max-height:124px!important;overflow-y:auto}
 }
 /* grand écran : tous les onglets visibles (pas de défilement horizontal à la souris) */
@@ -438,7 +439,7 @@ mark{background:var(--acc);color:var(--acc-ink);border-radius:4px;padding:0 2px}
     </div>
   </section>
   <aside class="side">
-    <div class="ttl"><span id="ttl" style="flex:1">Original</span><span id="tval"></span><button class="ib" id="help" aria-label="Aide" title="Aide (?)">?</button><button class="ib" id="dice" aria-label="Combinaison au hasard" title="Hasard"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="8" cy="8" r="1.3" fill="currentColor"/><circle cx="16" cy="16" r="1.3" fill="currentColor"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/><circle cx="16" cy="8" r="1.3" fill="currentColor"/><circle cx="8" cy="16" r="1.3" fill="currentColor"/></svg></button></div>
+    <div class="ttl"><span id="ttl" style="flex:1">Original</span><span id="tval"></span><button class="btn" id="tadd" hidden>+ Texte</button><button class="ib" id="help" aria-label="Aide" title="Aide (?)">?</button><button class="ib" id="dice" aria-label="Combinaison au hasard" title="Hasard"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="8" cy="8" r="1.3" fill="currentColor"/><circle cx="16" cy="16" r="1.3" fill="currentColor"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/><circle cx="16" cy="8" r="1.3" fill="currentColor"/><circle cx="8" cy="16" r="1.3" fill="currentColor"/></svg></button></div>
     <div class="tray" id="tray">
       <section class="pane" data-pane="filtres">
         <div class="ctl" id="intc"><span class="ph">Touche un filtre ou glisse sur la photo</span><label for="int">Intensité</label><input type="range" id="int" min="0" max="100" value="100"><output id="into" title="Remettre à 100">100</output></div>
@@ -519,11 +520,10 @@ mark{background:var(--acc);color:var(--acc-ink);border-radius:4px;padding:0 2px}
         <div id="addStk"><div class="strip stk" id="stkstrip" aria-label="Stickers"></div></div>
         <div id="addTxt" hidden>
           <textarea class="txt" id="ttxt" rows="2" maxlength="160" placeholder="Écris ici : le texte s'affiche en direct sur la photo" aria-label="Texte"></textarea>
-          <div class="row" id="taddr" hidden><button class="btn" id="tadd" style="flex:1 1 100%">+ Nouveau texte</button></div>
-          <h4>Modèles</h4><div class="row" style="margin-top:0"><button class="btn" id="tplMag">Couverture magazine</button><button class="btn" id="tplFilm">Affiche de film</button></div>
           <h4>Police</h4><div class="chips scroll" id="tfonts"></div>
           <h4>Couleur</h4><div class="sw" id="tcols"></div>
           <h4>Style</h4><div class="chips scroll" id="tsty"></div>
+          <h4>Modèles</h4><div class="row" style="margin-top:0"><button class="btn" id="tplMag">Couverture magazine</button><button class="btn" id="tplFilm">Affiche de film</button></div>
         </div>
         <div id="addPho" hidden>
           <div class="row" style="margin-top:0"><button class="btn acc" id="padd" style="flex:1 1 100%">Choisir une photo à coller</button></div>
@@ -1948,7 +1948,7 @@ let tabsReady=false;function setTab(t){tab=t;setTimeout(applyZ,0);document.query
  const tool=t==='retouche'||t==='stickers'||t==='dessin'||(t==='fond'&&fixOn)||(t==='effets'&&paintOn);$('stage').classList.toggle('tool',tool);cursor=null;
  if(t==='filtres')selStrip('strip',st.p);if(t==='effets')selStrip('fxstrip',st[slot()]);
  note(t==='stickers'?stkNote():t==='recadrer'?'Tire les coins ou déplace le cadre · 2 doigts pour zoomer':t==='retouche'?'Passe le doigt sur les défauts · 2 doigts pour zoomer':(t==='effets'&&paintOn)?'Peins le sujet · le reste est l\'arrière-plan':'');
- if(t==='dessin'){note('Dessine avec le doigt · 2 doigts pour zoomer');dUI()}if(t==='fond'){note(fixOn?(fixKeep?'Peins ce qui doit rester':'Peins ce qui doit disparaître'):bgOn()?'':'Touche « Retirer l\'arrière-plan »');bgUI()}if(t==='stickers')layerUI();
+ if(t==='dessin'){note('Dessine avec le doigt · 2 doigts pour zoomer');dUI()}if(t==='fond'){note(fixOn?(fixKeep?'Peins ce qui doit rester':'Peins ce qui doit disparaître'):bgOn()?'':'Touche « Retirer l\'arrière-plan »');bgUI()}layerUI();
  try{localStorage.setItem('nvz-tab',t)}catch(err){}title();aiUI();if(t==='retouche')aiWarm();req()}
 document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>setTab(b.dataset.tab)));
 
@@ -2586,7 +2586,7 @@ const TABS={
  retouche:['Efface les défauts, lisse, floute.',['Choisis l\'outil : Correcteur (boutons, poussières, fils, objets, personnes), Lisser (peau), Flouter (visage, plaque, texte), Gomme (retire lissage et flou).','Règle la Taille du pinceau (et la Force du flou pour Flouter).','Correcteur : recouvre entièrement le défaut en débordant un peu, puis relâche.'],'Correcteur intelligent : un moteur d\'IA gratuit (40 Mo, téléchargé une fois) recrée le décor de façon très naturelle, hors connexion. Pour Lisser, Flouter et Gomme : « Sélection magique » sélectionne d\'un toucher toute une zone de même couleur.'],
  effets:['Des effets classés par catégorie : Bokeh, Lumière ciné, Glitch, VHS, Aura, Une couleur, Croquis, Miroir, Neige, Photo 3D…',['Choisis une catégorie (Populaires, Lumière & flou, Rétro & glitch…), puis touche un effet. Tu peux aussi glisser sur la photo pour les faire défiler.','Règle la Force.','1. « Où appliquer l\'effet ? » : Toute la photo, Le sujet ou L\'arrière-plan. Le sujet est détecté tout seul.','2. Touche un effet : il va à la cible choisie. Règle sa Force.','Pour un effet sur le sujet ET un autre sur le fond : touche « Le sujet » et choisis un effet, puis touche « L\'arrière-plan » et choisis-en un autre. Chaque cible garde son effet et sa Force.','Le contour ne convient pas ? « Corriger au pinceau » pour ajouter ou retirer des morceaux.'],'Bokeh : floute l\'arrière-plan avec de jolis ronds de lumière. Pour garder ton sujet net, touche « Flouter seulement le fond » (ou choisis « L\'arrière-plan » puis Bokeh). Lumière ciné : éclairage rouge et bleu façon clip. Aura : un halo lumineux autour du sujet (choisis sa couleur). Une couleur : seule la teinte choisie reste en couleur. Les effets animés (Photo 3D, Vertigo, Désintégration, Neige, Pluie, Confettis, Pétales, Contour néon, Traînée, Reflet dans l\'eau, Polaroid, Cinémagraphe) bougent quand tu crées un GIF ou une vidéo. Mise au point et Lumière studio utilisent un moteur de profondeur gratuit (environ 27 Mo, téléchargé une fois).'],
  fond:['Retire ou remplace l\'arrière-plan.',['Touche « Retirer l\'arrière-plan » : le sujet est détouré automatiquement.','Choisis le nouveau fond : Transparent, Couleur, Flou, Noir & blanc, Photo, Studio (fond pro avec ombre et reflet) ou Double expo (une photo dans ta silhouette).','Un oubli ? « Corriger au pinceau » : Garder ou Retirer. « Bords doux » adoucit le contour.'],'Fond transparent : la photo est enregistrée en PNG, parfaite pour un montage ou un sticker. Le détourage utilise un moteur d\'IA gratuit (environ 55 Mo, téléchargé une fois).'],
- stickers:['Stickers, texte et photos à poser sur ta photo.',['Choisis Stickers, Texte ou Photo en haut.','Texte : écris, il s\'affiche en direct sur la photo ; choisis la police, la couleur et le style. « + Nouveau texte » en ajoute un autre. Touche un texte sur la photo pour le modifier.','Photo : choisis une photo à coller, puis son Intégration (Produit, Écran, Incrustation…), l\'Opacité et les Bords fondus. « Détourer » retire son fond.','Déplace un élément du doigt, tire la poignée ↻ pour le tourner et l\'agrandir.','« Derrière le sujet » : le texte ou le sticker passe derrière la personne, comme une couverture de magazine.'],'Écran est idéal pour coller du feu, des étoiles ou des lumières ; Produit pour une texture ou un logo sur fond blanc.'],
+ stickers:['Stickers, texte et photos à poser sur ta photo.',['Choisis Stickers, Texte ou Photo en haut.','Texte : écris, il s\'affiche en direct sur la photo ; choisis la police, la couleur et le style. « + Texte », en haut du panneau, en ajoute un autre. Touche un texte sur la photo pour le modifier.','Photo : choisis une photo à coller, puis son Intégration (Produit, Écran, Incrustation…), l\'Opacité et les Bords fondus. « Détourer » retire son fond.','Déplace un élément du doigt, tire la poignée ↻ pour le tourner et l\'agrandir.','« Derrière le sujet » : le texte ou le sticker passe derrière la personne, comme une couverture de magazine.'],'Écran est idéal pour coller du feu, des étoiles ou des lumières ; Produit pour une texture ou un logo sur fond blanc.'],
  dessin:['Dessine à main levée sur ta photo.',['Choisis l\'outil : Stylo, Surligneur ou Néon.','Choisis la couleur et l\'épaisseur.','Dessine avec le doigt. La Gomme efface un trait en le touchant.','« Dessin derrière le sujet » : ton dessin passe derrière la personne.'],'« Annuler le dernier trait » ou le bouton Annuler du haut pour revenir en arrière.'],
  ambiance:['Copie les couleurs d\'une photo que tu aimes.',['Touche « Choisir un modèle » et prends une photo dont tu aimes les couleurs.','Ses couleurs et sa lumière passent sur ta photo.','Règle la Force, ou « Retirer » le modèle.'],'Marche très bien avec un coucher de soleil, une affiche de film ou une photo de vacances.'],
  cadre:['Format pour les réseaux et cadres façon tirage.',['Format : Carré 1:1, Portrait 4:5, Story 9:16, Paysage 16:9.','Cadre : Polaroid, Pellicule 35 mm, Photomaton, Timbre-poste.','Polaroid : écris ta légende en dessous.'],'Story 9:16 est idéal pour Instagram et WhatsApp en plein écran.'],
@@ -3037,7 +3037,7 @@ $('addseg').addEventListener('click',e=>{const b=e.target.closest('button[data-a
 const selK=()=>st.stk[stkSel]||null;
 function layerUI(){const k=selK(),t=k&&k.k==='t'?k:null,p=k&&k.k==='p'?k:null,d=t||tDef;
  if(k&&addMode!==(t?'txt':p?'pho':'stk')){addMode=t?'txt':p?'pho':'stk';document.querySelectorAll('#addseg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.a===addMode));$('addStk').hidden=addMode!=='stk';$('addTxt').hidden=addMode!=='txt';$('addPho').hidden=addMode!=='pho'}
- if(t){if(document.activeElement!==$('ttxt')||tShown!==stkSel)$('ttxt').value=t.t.trim()?t.t:'';tShown=stkSel}else if(tShown>=0){tShown=-1;$('ttxt').value=''}$('taddr').hidden=!t;
+ if(t){if(document.activeElement!==$('ttxt')||tShown!==stkSel)$('ttxt').value=t.t.trim()?t.t:'';tShown=stkSel}else if(tShown>=0){tShown=-1;$('ttxt').value=''}$('tadd').hidden=!t||tab!=='stickers';
  document.querySelectorAll('#tfonts .chip').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.i===(d.fo||0)));
  document.querySelectorAll('#tcols button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.c===d.c));
  document.querySelectorAll('#tsty .chip').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.i===(d.sy||0)));
@@ -3061,12 +3061,22 @@ function tFlush(){if(!tBefore)return;const k=st.stk[tI],b=tBefore;tBefore=null;i
  before=b;commit();stkUI();req()}
 $('ttxt').addEventListener('blur',tFlush);
 $('tadd').onclick=()=>{tFlush();stkSel=-1;stkUI();req();$('ttxt').focus()};
-/* Clavier du téléphone ouvert (fenêtre nettement moins haute) : affichage compact, rétabli après la saisie */
-(()=>{let maxH=innerHeight,w=innerWidth,tm=0;const R=document.documentElement,on=()=>['ttxt','mgtxt'].includes(document.activeElement&&document.activeElement.id);
+/* Clavier du téléphone ouvert (fenêtre nettement moins haute) : affichage compact, rétabli après la saisie sans bouger les réglages sous le doigt */
+(()=>{let maxH=innerHeight,w=innerWidth,tm=0;const R=document.documentElement,F=['ttxt','mgtxt'],T=$('tray'),on=()=>F.includes(document.activeElement&&document.activeElement.id);
+ const off=()=>{if(!R.classList.contains('kbd'))return;const y=()=>$('ttxt').getBoundingClientRect().top-T.getBoundingClientRect().top,s0=T.scrollTop,y0=y();R.classList.remove('kbd');if(s0>4)T.scrollTop+=y()-y0};
  const upd=()=>{if(innerWidth!==w){w=innerWidth;maxH=innerHeight}maxH=Math.max(maxH,innerHeight);clearTimeout(tm);
-  if(on()&&innerHeight<maxH*.8){if(!R.classList.contains('kbd')){R.classList.add('kbd');$('tray').scrollTop=0}}else tm=setTimeout(()=>{if(!on()||innerHeight>=maxH*.8)R.classList.remove('kbd')},on()?0:250)};
- addEventListener('resize',upd);['ttxt','mgtxt'].forEach(id=>{$(id).addEventListener('focus',upd);$(id).addEventListener('blur',upd)})})();
-const tSet=(f)=>{tFlush();const k=selK();f(tDef);if(k&&k.k==='t')set(()=>f(k));else layerUI()};
+  if(on()&&innerHeight<maxH*.8){if(!R.classList.contains('kbd')){R.classList.add('kbd');T.scrollTop=0}}else tm=setTimeout(()=>{if(!on()||innerHeight>=maxH*.8)off()},on()?0:250)};
+ addEventListener('resize',upd);F.forEach(id=>{$(id).addEventListener('focus',upd);$(id).addEventListener('blur',upd)});
+ /* Le clavier ne s'ouvre que si on touche vraiment le champ (ou « + Texte ») : ni en faisant défiler, ni en choisissant un réglage */
+ let last=null,scT=0,moved=false;const OK='#ttxt,#mgtxt,#tadd,#mgtadd',P=[T,document.querySelector('#mtg .mgpanel')];
+ P.forEach(el=>{el.addEventListener('scroll',()=>{scT=Date.now();moved=true},{passive:true});
+  el.addEventListener('touchstart',()=>{moved=false},{passive:true});
+  ['touchend','touchcancel'].forEach(n=>el.addEventListener(n,()=>{if(moved&&on())document.activeElement.blur()},{passive:true}))});
+ document.addEventListener('pointerdown',e=>{last={touch:e.pointerType==='touch',ok:!!(e.target.closest&&e.target.closest(OK))&&Date.now()-scT>250}},true);
+ document.addEventListener('mousedown',e=>{if(last&&last.touch&&!last.ok&&e.target.closest&&e.target.closest('#ttxt,#mgtxt'))e.preventDefault()},true);
+ document.addEventListener('click',e=>{if(last&&last.touch&&!last.ok&&e.target.closest&&e.target.closest('#tadd,#mgtadd')){e.preventDefault();e.stopPropagation()}},true);
+ F.forEach(id=>$(id).addEventListener('focus',()=>{if(last&&last.touch&&!last.ok)$(id).blur()}))})();
+const tSet=(f)=>{tFlush();if(document.activeElement===$('ttxt'))$('ttxt').blur();const k=selK();f(tDef);if(k&&k.k==='t')set(()=>f(k));else layerUI()};
 $('tfonts').addEventListener('click',e=>{const b=e.target.closest('.chip');if(b)tSet(o=>{o.fo=+b.dataset.i})});
 $('tcols').addEventListener('click',e=>{const b=e.target.closest('button');if(b)tSet(o=>{o.c=b.dataset.c})});
 $('tsty').addEventListener('click',e=>{const b=e.target.closest('.chip');if(b)tSet(o=>{o.sy=+b.dataset.i})});
