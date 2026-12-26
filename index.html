@@ -2252,8 +2252,8 @@ function v3ExportDialog(blob,fn){
  $('dmedia').append(d);
  const list=[];
  if(canShare)
-  list.push({label:'Partager',primary:true,fn:async()=>{try{if(NA){await nativeSend(blob,fn,'share')}else await navigator.share({files:[new File([blob],fn,{type:'text/html'})],title:'Photo 3D'})}catch(err){if(!(err&&err.name==='AbortError'))toast('Partage impossible : utilise « Enregistrer »')}}});
- list.push({label:'Enregistrer',primary:!list.length,fn:async()=>{const ok=await saveBlob(blob,fn);
+  list.push({label:'Partager',primary:true,fn:async()=>{try{if(NA){await oneExport(()=>nativeSend(blob,fn,'share'))}else await navigator.share({files:[new File([blob],fn,{type:'text/html'})],title:'Photo 3D'})}catch(err){if(!(err&&err.name==='AbortError'))toast('Partage impossible : utilise « Enregistrer »')}}});
+ list.push({label:'Enregistrer',primary:!list.length,fn:async()=>{const ok=await oneExport(()=>saveBlob(blob,fn));if(ok===undefined)return;
   $('msg').textContent=ok?'✔ Enregistré : '+fn+'. Cherche-le '+where+'. Si tu ne le trouves pas, utilise « Partager ».':'Enregistrement impossible ici : ouvre l\'app dans un navigateur, ou utilise « Partager ».'}});
  list.push(closeBtn);btns(list)}
 async function v3Export(){const cp=V3.cap;if(!cp)return;const bt=$('v3ex');bt.disabled=true;busyHold++;busy(true,'Création du fichier 3D…');
@@ -2444,7 +2444,11 @@ if(window.claude&&window.claude.use)window.claude.use('downloads').then(n=>{dl=n
 const slug=t=>t.normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
 const fileBase=()=>[slug(name)||'photo',st.p?slug(PR[st.p][0]):'',st.e?slug(EF[st.e][0]):''].filter(Boolean).join('-');
 const toBlob=(c,type='image/jpeg',q=.92)=>new Promise((res,rej)=>c.toBlob(b=>b?res(b):rej(new Error('export')),type,q));
-function b64chunks(b,cb){return new Promise((res,rej)=>{const CH=393216;let off=0;const next=()=>{if(off>=b.size){res();return}const fr=new FileReader();fr.onload=()=>{const u=new Uint8Array(fr.result);let bin='';for(let i=0;i<u.length;i+=8192)bin+=String.fromCharCode.apply(null,u.subarray(i,i+8192));cb(btoa(bin));off+=CH;next()};fr.onerror=rej;fr.readAsArrayBuffer(b.slice(off,off+CH))};next()})}
+function b64chunks(b,cb){return new Promise((res,rej)=>{const CH=393216;let off=0;const next=()=>{if(off>=b.size){res();return}const fr=new FileReader();fr.onload=()=>{try{const u=new Uint8Array(fr.result);let bin='';for(let i=0;i<u.length;i+=8192)bin+=String.fromCharCode.apply(null,u.subarray(i,i+8192));cb(btoa(bin));off+=CH;next()}catch(err){rej(err)}};fr.onerror=rej;fr.readAsArrayBuffer(b.slice(off,off+CH))};next()})}
+/* Un seul export à la fois : l'APK n'a qu'un fichier temporaire, deux envois mêlés donnaient une photo grise ou illisible */
+let expLock=false;
+function lockUI(v){const s=$('expsave');s.disabled=v;for(const b of $('targets').children)b.disabled=v;for(const b of $('expsz').children)b.disabled=v;s.textContent=v?'Envoi en cours…':(NA?'Enregistrer dans la galerie':'Enregistrer la photo')}
+async function oneExport(f){if(!NA)return f();if(expLock){toast('Export déjà en cours…');return}expLock=true;lockUI(true);try{return await f()}finally{expLock=false;lockUI(false)}}
 async function nativeSend(b,fn,how){NA.begin(fn,b.type||'application/octet-stream');await b64chunks(b,c=>NA.append(c));const r=how==='share'?NA.share():NA.save();
  if(r==='perm'){toast('Autorise l\'accès aux photos puis réessaie');return false}if(!r){toast('Enregistrement impossible');return false}
  if(how!=='share')toast((/^(image|video)\//.test(b.type||'')?'Enregistré dans la galerie : ':'Enregistré : ')+fn);return true}
@@ -2463,11 +2467,12 @@ function showResult(title,blob,fn,kind){openDlg(title,'');mediaUrl=URL.createObj
  if(kind==='img'||kind==='gif'){const i=document.createElement('img');i.src=mediaUrl;i.alt=title;$('dmedia').append(i)}
  else if(kind==='video'){const v=document.createElement('video');v.src=mediaUrl;v.controls=true;v.loop=true;v.muted=true;v.playsInline=true;v.autoplay=true;$('dmedia').append(v)}
  $('msg').textContent=fn+' · '+(blob.size/1048576).toFixed(1)+' Mo';
- const list=[{label:'Enregistrer',primary:true,fn:async()=>{const ok=await saveBlob(blob,fn);
+ const list=[{label:'Enregistrer',primary:true,fn:async()=>{const ok=await oneExport(()=>saveBlob(blob,fn));if(ok===undefined)return;
    if(ok)dlg.close();else if(!NA)$('msg').textContent=(kind==='img'||kind==='gif')?'Enregistrement impossible ici : appui long (ou clic droit) sur l\'image puis « Enregistrer l\'image ».':'Enregistrement impossible dans cette vue : ouvre l\'app dans un navigateur.'}}];
- if(NA)list.push({label:'Partager',fn:async()=>{try{await nativeSend(blob,fn,'share')}catch(err){toast('Partage impossible')}}});
+ if(NA)list.push({label:'Partager',fn:async()=>{try{await oneExport(()=>nativeSend(blob,fn,'share'))}catch(err){toast('Partage impossible')}}});
  list.push(closeBtn);btns(list)}
-async function doSave(blobP){busyHold++;busy(true,'Préparation de la photo…');await paint();try{const b=await (blobP||exportBlob()),fn=fileBase()+'.'+expExt();if(!await saveBlob(b,fn)){showResult('Ta photo',b,fn,'img');$('msg').textContent='Appui long (ou clic droit) sur l\'image puis « Enregistrer l\'image ».'}else if($('expd').open)$('expd').close()}catch(err){toast('Export impossible : photo trop grande pour cet appareil')}busyHold--;busy(false)}
+const doSave=blobP=>oneExport(()=>doSave1(blobP));
+async function doSave1(blobP){busyHold++;busy(true,'Préparation de la photo…');await paint();try{const b=await (blobP||exportBlob()),fn=fileBase()+'.'+expExt();if(!await saveBlob(b,fn)){showResult('Ta photo',b,fn,'img');$('msg').textContent='Appui long (ou clic droit) sur l\'image puis « Enregistrer l\'image ».'}else if($('expd').open)$('expd').close()}catch(err){toast('Export impossible : photo trop grande pour cet appareil')}busyHold--;busy(false)}
 /* Export vers galerie, messageries, mail, réseaux */
 const EXS=[['Originale',0],['Réseaux sociaux',2048],['Messagerie',1280]];let expSize=0,expBlobP=null;
 const ICO={msg:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M21 12a8 8 0 01-11.8 7L4 20l1.1-4.6A8 8 0 1121 12z"/></svg>',
@@ -2500,7 +2505,8 @@ function openExport(){if(!orig)return;let list=[];
  $('expsave').textContent=NA?'Enregistrer dans la galerie':'Enregistrer la photo';
  $('expimg').removeAttribute('src');setTimeout(()=>{try{$('expimg').src=renderFull(orig,800).toDataURL('image/jpeg',.85)}catch(err){}},30);
  expPrepare();try{$('expd').showModal()}catch(err){$('expd').setAttribute('open','')}}
-async function shareTo(id,btn){btn.disabled=true;busy(true);try{const b=await expBlobP,fn=fileBase()+'.'+expExt();
+const shareTo=(id,btn)=>oneExport(()=>shareTo1(id,btn));
+async function shareTo1(id,btn){btn.disabled=true;busy(true);try{const b=await expBlobP,fn=fileBase()+'.'+expExt();
   if(NA){NA.begin(fn,expMime());await b64chunks(b,c=>NA.append(c));const r=id==='more'?NA.share():NA.shareTo(id);if(!r)toast('Partage impossible')}
   else if(id==='webshare'){const f=new File([b],fn,{type:expMime()});if(navigator.canShare({files:[f]}))await navigator.share({files:[f],title:'Photo retouchée avec NVZ Filtres'});else toast('Le partage de fichiers n\'est pas possible ici : enregistre la photo')}
   else if(id==='copy'){const bm=await createImageBitmap(b),c=mk(bm.width,bm.height);c.getContext('2d').drawImage(bm,0,0);const png=await toBlob(c,'image/png');await navigator.clipboard.write([new ClipboardItem({'image/png':png})]);toast('Image copiée : colle-la dans ton message')}}
